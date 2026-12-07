@@ -12,6 +12,15 @@ vim.opt.smartindent = true
 
 vim.opt.wrap = false
 
+local prose_filetypes = { text = true, markdown = true, gitcommit = true, mail = true }
+
+vim.api.nvim_create_autocmd("FileType", {
+    group = vim.api.nvim_create_augroup("luiz_prose_wrap", { clear = true }),
+    callback = function()
+        vim.opt_local.wrap = prose_filetypes[vim.bo.filetype] == true
+    end,
+})
+
 vim.opt.ignorecase = true
 vim.opt.smartcase = true
 
