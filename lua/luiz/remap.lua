@@ -15,14 +15,15 @@ vmap("K", ":m '<-2<CR>gv=gv")
 nmap("J", "mzJ`z")
 nmap("<C-d>", "<C-d>zz")
 nmap("<C-u>", "<C-u>zz")
+nmap("<C-p>", "<C-b>", { desc = "Scroll one page backward" })
 nmap("n", "nzzzv")
 nmap("N", "Nzzzv")
 
 -- greatest remap ever
-xmap("<leader>p", [["_dP]])
+xmap("<leader>P", [["_dP]])
+nvmap("<leader>p", [["+p]])
 
 -- my personal remap
-nmap("<leader><leader>p", [["+p]])
 
 -- next greatest remap ever : asbjornHaland
 nvmap("<leader>y", [["+y]])
@@ -33,7 +34,8 @@ nvmap("<leader>d", [["_d]])
 imap("<C-c>", "<Esc>")
 
 nmap("Q", "<nop>")
-nmap("<C-f>", "<cmd>silent !tmux neww tmux-sessionizer<CR>")
+-- Session switching will be designed with the tmux-centered project workflow in block 3.6.
+-- nmap("<leader>ts", ...)
 
 nmap("<C-k>", "<cmd>cnext<CR>zz")
 nmap("<C-j>", "<cmd>cprev<CR>zz")
@@ -113,12 +115,11 @@ local plugin_remaps = {
             return
         end
 
-        nmap("<leader>f", vim.lsp.buf.format)
         nmap("gD", vim.lsp.buf.declaration)
         nmap("gd", vim.lsp.buf.definition)
         nmap("K", vim.lsp.buf.hover)
         nmap("gi", vim.lsp.buf.implementation)
-        nmap("<C-k>", vim.lsp.buf.signature_help)
+        nmap("gk", vim.lsp.buf.signature_help, { desc = "LSP signature help" })
         nmap("<space>wa", vim.lsp.buf.add_workspace_folder)
         nmap("<space>wr", vim.lsp.buf.remove_workspace_folder)
         nmap("<space>wl", function()
@@ -172,17 +173,25 @@ local plugin_remaps = {
             vim.cmd("Trouble diagnostics toggle")
         end)
 
-        nmap("<C-]>", function()
+        nmap("]t", function()
             trouble.next({ skip_groups = true, jump = true })
-        end)
+        end, { desc = "Next Trouble item" })
 
-        nmap("<C-[>", function()
+        nmap("[t", function()
             trouble.prev({ skip_groups = true, jump = true })
-        end)
+        end, { desc = "Previous Trouble item" })
     end,
     ["nvim-tree.lua"] = function()
-        nmap("<C-n>", "<cmd>NvimTreeToggle<CR>", { desc = "nvimtree toggle window" })
-        nmap("<C-f>", "<cmd>NvimTreeFocus<CR>", { desc = "nvimtree focus window" })
+        nmap("<C-n>", function()
+            local api = require("nvim-tree.api")
+            local tree_win = api.tree.winid()
+
+            if api.tree.is_visible() and tree_win == vim.api.nvim_get_current_win() then
+                api.tree.close()
+            else
+                api.tree.focus()
+            end
+        end, { desc = "Focus or close file tree" })
     end,
     ["nvim-dap"] = function()
         nmap("<leader>db", "<cmd> DapToggleBreakpoint <CR>")
