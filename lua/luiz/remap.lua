@@ -116,7 +116,7 @@ local plugin_remaps = {
         end
 
         nmap("gD", vim.lsp.buf.declaration)
-        nmap("gd", vim.lsp.buf.definition)
+        nmap("gd", require("luiz.lsp").go_to_definition)
         nmap("K", vim.lsp.buf.hover)
         nmap("gi", vim.lsp.buf.implementation)
         nmap("gk", vim.lsp.buf.signature_help, { desc = "LSP signature help" })
