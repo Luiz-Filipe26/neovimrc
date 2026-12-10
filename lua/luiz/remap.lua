@@ -198,12 +198,9 @@ local plugin_remaps = {
         nmap("<leader>dr", "<cmd> DapContinue <CR>")
     end,
     ["cmake-tools.nvim"] = function()
-        nmap("<leader>mg", function()
-            vim.cmd("CMakeGenerate")
-            if vim.env.NVIM_THIN ~= "1" then
-                vim.cmd("LspRestart")
-            end
-        end, { silent = true })
+        nmap("<leader>mg", "<cmd>CMakeGenerate<CR>", { desc = "Configure CMake" })
+        nmap("<leader>mB", "<cmd>CMakeSelectBuildTarget<CR>", { desc = "Select CMake build target" })
+        nmap("<leader>mR", "<cmd>CMakeSelectLaunchTarget<CR>", { desc = "Select CMake run/debug target" })
         nmap("<leader>mb", ":CMakeBuild<CR>", { noremap = true, silent = true })
         nmap("<leader>mr", ":CMakeRun<CR>", { noremap = true, silent = true })
         nmap("<leader>md", ":CMakeDebug<CR>", { noremap = true, silent = true })
@@ -219,6 +216,32 @@ local plugin_remaps = {
 }
 
 execute_all_remaps(plugin_remaps)
+
+vim.api.nvim_create_autocmd("FileType", {
+    pattern = "qf",
+    callback = function(event)
+        vim.keymap.set("n", "<CR>", function()
+            local list_window = vim.api.nvim_get_current_win()
+            local list_info = vim.fn.getwininfo(list_window)[1]
+            local jump_command = list_info.loclist == 1 and ":.ll" or ":.cc"
+
+            vim.cmd(jump_command)
+            vim.api.nvim_win_close(list_window, true)
+        end, { buffer = event.buf, desc = "Open selected list entry and close list" })
+
+        vim.keymap.set("n", "o", function()
+            local current_window = vim.api.nvim_get_current_win()
+            local list_info = vim.fn.getwininfo(current_window)[1]
+            local jump_command = list_info.loclist == 1 and ":.ll" or ":.cc"
+
+            vim.cmd(jump_command)
+        end, { buffer = event.buf, desc = "Open selected list entry and keep list" })
+
+        vim.keymap.set("n", "q", function()
+            vim.api.nvim_win_close(0, true)
+        end, { buffer = event.buf, desc = "Close list without navigating" })
+    end,
+})
 
 return {
     cmp_remaps = function()
