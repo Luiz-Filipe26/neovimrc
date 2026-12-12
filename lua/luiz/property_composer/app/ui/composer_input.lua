@@ -1,0 +1,410 @@
+local application_help = require("luiz.property_composer.app.ui.application_help")
+local collection_panel = require("luiz.property_composer.app.ui.collection_panel")
+local composition_diagnostics = require("luiz.property_composer.app.ui.composition_diagnostics")
+local input_buffer_formatter = require("luiz.property_composer.app.input_buffer_formatter")
+local input_buffer_parser = require("luiz.property_composer.app.input_buffer_parser")
+local inline_completion = require("luiz.property_composer.app.ui.completion.inline_completion")
+local keymaps = require("luiz.property_composer.app.keymaps")
+local nvim_editor = require("luiz.property_composer.support.nvim_editor")
+local path_completion = require("luiz.property_composer.app.ui.completion.path_completion")
+local property_catalog = require("luiz.property_composer.app.property_catalog_resolver")
+local property_suggestions = require("luiz.property_composer.app.ui.property_suggestions")
+local property_value_editor = require("luiz.property_composer.app.ui.property_value_editor")
+local utils = require("luiz.property_composer.support.utils")
+
+---@class PropertyComposerInputOpenRequest
+---@field initial_text string Already formatted by the caller.
+---@field window_config vim.api.keyset.win_config
+---@field environment PropertyComposer.Environment
+---@field auto_suggestion? boolean
+---@field on_confirm fun(values: PropertyComposer.Values) Receives only explicitly declared, validated values.
+---@field on_cancel fun()
+---@field on_unexpected_close? fun() Called after the input and its auxiliary windows have closed.
+
+---@class PropertyComposerInputActions
+---@field open_suggestions fun()
+---@field open_value_editor fun()
+---@field advance_to_next_property fun()
+---@field select_collection fun()
+---@field confirm_composition fun()
+---@field cancel_composition fun()
+---@field open_application_help fun()
+---@field previous_value_candidate? fun()
+---@field dismiss_value_candidates? fun()
+
+---@class PropertyComposerInputSurface
+---@field buffer integer
+---@field window integer
+---@field request PropertyComposerInputOpenRequest
+---@field diagnostics CompositionDiagnosticSession
+---@field completion? PropertyInlineCompletion
+---@field auto_suggestion_row? integer Row where automatic suggestions have already been considered.
+
+---@type PropertyComposerInputSurface?
+local active_surface
+local M, P
+
+---@class PropertyComposerInput
+M = {
+    ---@return boolean
+    is_editor_active = function()
+        return active_surface ~= nil and vim.api.nvim_buf_is_loaded(active_surface.buffer)
+    end,
+
+    ---Open the document window with caller-prepared text and geometry.
+    ---@param request PropertyComposerInputOpenRequest
+    open = function(request)
+        assert(not active_surface, "The Property Composer input is already open")
+        active_surface = P.open_input_surface(request)
+    end,
+
+    ---Apply the layout to the currently open document window.
+    ---@param geometry PropertyComposerPanelGeometry
+    set_window_geometry = function(geometry)
+        local surface = active_surface
+        if surface and vim.api.nvim_win_is_valid(surface.window) then
+            vim.api.nvim_win_set_config(surface.window, geometry)
+        end
+    end,
+
+    ---Dismiss temporary interactions and discard the document window and buffer.
+    close = function()
+        local surface = active_surface
+        if not surface then
+            return
+        end
+
+        active_surface = nil
+        application_help.close()
+        property_suggestions.close()
+        property_value_editor.close()
+        nvim_editor.close_window_and_discard_buffer(surface.window, surface.buffer)
+    end,
+}
+
+---@class PropertyComposerInputPrivate
+P = {
+    ---@param request PropertyComposerInputOpenRequest
+    ---@return PropertyComposerInputSurface
+    open_input_surface = function(request)
+        local buffer = nvim_editor.create_display_buffer()
+        local window
+        local opened, surface = pcall(function()
+            nvim_editor.initialize_editable_buffer(buffer, request.initial_text)
+            window = nvim_editor.open_window(buffer, true, request.window_config)
+            ---@type PropertyComposerInputSurface
+            local input = {
+                buffer = buffer,
+                window = window,
+                request = request,
+                diagnostics = composition_diagnostics.attach(buffer, property_catalog.get_elements(), request.environment),
+            }
+            input.completion = inline_completion.attach(buffer, {
+                window = window,
+                get_target = function() return P.get_value_completion_target(input) end,
+            })
+            P.attach_input_actions(input)
+            P.observe_document(input)
+            if request.auto_suggestion then
+                P.observe_automatic_suggestions(input)
+            end
+            return input
+        end)
+
+        if not opened then
+            nvim_editor.close_window_and_discard_buffer(window, buffer)
+            error(surface, 0)
+        end
+        return surface
+    end,
+
+    ---@param surface PropertyComposerInputSurface
+    observe_document = function(surface)
+        nvim_editor.observe_buffer(surface.buffer, {
+            on_end = function()
+                vim.schedule(function()
+                    if active_surface == surface then
+                        M.close()
+                        if surface.request.on_unexpected_close then
+                            surface.request.on_unexpected_close()
+                        end
+                    end
+                end)
+            end,
+        })
+    end,
+
+    ---@param surface PropertyComposerInputSurface
+    attach_input_actions = function(surface)
+        keymaps.attach_composition_input(surface.buffer, {
+            open_suggestions = function() P.open_property_suggestions(surface) end,
+            open_value_editor = function()
+                if not inline_completion.move(surface.completion, 1) then
+                    P.open_current_property_editor(surface)
+                end
+            end,
+            previous_value_candidate = function()
+                if not inline_completion.move(surface.completion, -1) then
+                    nvim_editor.queue_keys_without_remapping("<S-Tab>")
+                end
+            end,
+            dismiss_value_candidates = function()
+                if not inline_completion.dismiss(surface.completion) then
+                    nvim_editor.queue_keys_without_remapping("<Esc>")
+                end
+            end,
+            advance_to_next_property = function()
+                if not inline_completion.accept(surface.completion) then
+                    P.advance_to_next_property(surface)
+                end
+            end,
+            select_collection = collection_panel.select_collection_by_hint,
+            confirm_composition = function()
+                P.confirm_document(surface)
+            end,
+            cancel_composition = surface.request.on_cancel,
+            open_application_help = function()
+                local interaction = nvim_editor.capture_editing_context(surface.window)
+                application_help.open(function()
+                    if active_surface == surface then
+                        nvim_editor.restore_editing_context(interaction)
+                    end
+                end)
+            end,
+        })
+    end,
+
+    ---@param surface PropertyComposerInputSurface
+    confirm_document = function(surface)
+        local values = composition_diagnostics.validate_for_confirmation(surface.diagnostics)
+        if values then
+            surface.request.on_confirm(values)
+        elseif nvim_editor.is_in_insert_mode() then
+            vim.cmd.stopinsert()
+        end
+    end,
+
+    ---@param surface PropertyComposerInputSurface
+    observe_automatic_suggestions = function(surface)
+        vim.api.nvim_create_autocmd({ "InsertEnter", "CursorMovedI", "CursorMoved" }, {
+            buffer = surface.buffer,
+            callback = function(event)
+                local row = nvim_editor.get_cursor_row(surface.window)
+                if row == surface.auto_suggestion_row then
+                    return
+                end
+                if event.event == "CursorMoved" then
+                    surface.auto_suggestion_row = nil
+                    return
+                end
+                surface.auto_suggestion_row = row
+                if not utils.is_blank_line(nvim_editor.get_buffer_line(surface.buffer, row)) then
+                    return
+                end
+
+                -- Wait for InsertEnter to finish before transferring focus to the popup.
+                vim.schedule(function()
+                    if active_surface == surface
+                        and nvim_editor.is_editing_line(surface.window, row)
+                        and utils.is_blank_line(nvim_editor.get_buffer_line(surface.buffer, row))
+                    then
+                        P.open_property_suggestions(surface)
+                    end
+                end)
+            end,
+        })
+    end,
+
+    ---@param surface PropertyComposerInputSurface
+    open_property_suggestions = function(surface)
+        local collection_id = assert(collection_panel.get_active_collection_id(), "The collection panel must be open")
+        local anchor = nvim_editor.get_cursor_position(surface.window)
+        local prefix = nvim_editor.get_cursor_line_prefix(surface.window)
+        local filter_text = input_buffer_parser.parse_line(prefix) or ""
+        local _, values, declared_properties = input_buffer_parser.parse_document(
+            nvim_editor.get_buffer_text(surface.buffer)
+        )
+        property_suggestions.open({
+            anchor = anchor,
+            collection_id = collection_id,
+            filter_text = filter_text,
+            context = {
+                document_property_values = values,
+                environment = surface.request.environment,
+            },
+            declared_properties = declared_properties,
+            on_select = function(property_id)
+                P.select_suggested_property(surface, anchor.row, property_id)
+            end,
+            on_select_collection = collection_panel.select_collection_by_hint,
+        })
+    end,
+
+    ---@param surface PropertyComposerInputSurface
+    ---@param editing_row integer
+    ---@param property_id PropertyComposer.ElementId
+    select_suggested_property = function(surface, editing_row, property_id)
+        local lines = vim.api.nvim_buf_get_lines(surface.buffer, 0, -1, true)
+        lines[editing_row] = ""
+        local document, values = input_buffer_parser.parse_document(table.concat(lines, "\n"))
+        local existing = vim.iter(document):find(function(declaration)
+            return declaration.property_id == property_id
+        end)
+
+        local target_row = existing and existing.line or editing_row
+        local property = assert(property_catalog.get_property(property_id))
+        local value, insert_empty_string = P.resolve_initial_value(property, existing, {
+            document_property_values = values,
+            environment = surface.request.environment,
+        })
+
+        local line, value_column = input_buffer_formatter.format_declaration(property_id, value)
+        nvim_editor.close_undo_block(surface.buffer)
+        if target_row ~= editing_row then
+            nvim_editor.replace_buffer_line(surface.buffer, editing_row, "")
+        end
+        nvim_editor.replace_buffer_line(surface.buffer, target_row, line)
+        nvim_editor.close_undo_block(surface.buffer)
+        nvim_editor.start_insert_at({
+            window = surface.window,
+            row = target_row,
+            column = insert_empty_string and value_column + 1 or value_column,
+        })
+    end,
+
+    ---@param property PropertyComposer.Element
+    ---@param existing PropertyInputDocumentLine?
+    ---@param context PropertyComposer.Context
+    ---@return PropertyComposer.Value? value
+    ---@return boolean insert_empty_string
+    resolve_initial_value = function(property, existing, context)
+        local value
+        if existing then
+            value = existing.value
+        else
+            value = property.default
+            if type(value) == "function" then
+                local ok, default_value = pcall(value, context)
+                if ok then
+                    value = default_value
+                else
+                    value = nil
+                end
+            end
+        end
+
+        if value == nil and (property.type == "string" or property.type == "color") then
+            return "", true
+        end
+        return value, false
+    end,
+
+    ---Read a value prefix and offer path or advisory candidates for that property.
+    ---@param surface PropertyComposerInputSurface
+    ---@return PropertyInlineCompletionTarget?
+    get_value_completion_target = function(surface)
+        local position = nvim_editor.get_cursor_position(surface.window)
+        local prefix = nvim_editor.get_cursor_line_prefix(surface.window)
+        local value_prefix = input_buffer_parser.parse_value_prefix(prefix)
+        if not value_prefix then return end
+        local property = property_catalog.get_property(value_prefix.property_id)
+        if not property then return end
+        local editor = property.editor
+        local path = editor and editor.type == "path" and editor or nil
+        local suggestions = property.suggestions
+        if not path and not suggestions then return end
+
+        local query, delimiter = value_prefix.text, value_prefix.delimiter
+        if not delimiter and (path or property.type == "string") then return end
+        if path and not query:find("/", 1, true) then return end
+        local candidates
+        if path then
+            candidates = function()
+                return path_completion.candidates(query, surface.request.environment.cwd, path.kind)
+            end
+        else
+            candidates = function()
+                return P.advisory_value_candidates(surface, suggestions, query, delimiter)
+            end
+        end
+        return {
+            row = position.row, column = position.column, query = query, automatic = path ~= nil,
+            candidates = candidates,
+            insert = function(text)
+                local replacement = delimiter and input_buffer_formatter.format_string_content(text, delimiter) or text
+                vim.api.nvim_buf_set_text(surface.buffer, position.row - 1, value_prefix.start_column,
+                    position.row - 1, position.column, { replacement })
+                vim.api.nvim_win_set_cursor(surface.window, { position.row, value_prefix.start_column + #replacement })
+            end,
+        }
+    end,
+
+    advisory_value_candidates = function(surface, suggestions, query, delimiter)
+        if type(suggestions) == "function" then
+            local _, values = input_buffer_parser.parse_document(nvim_editor.get_buffer_text(surface.buffer))
+            local ok, result = pcall(suggestions, {
+                document_property_values = values,
+                environment = surface.request.environment,
+            })
+            if not ok then return {} end
+            suggestions = result
+        end
+
+        local candidates = {}
+        for _, value in ipairs(suggestions) do
+            if not delimiter or type(value) == "string" then
+                local literal = input_buffer_formatter.format_value(value)
+                local text = delimiter and value or literal
+                if text:sub(1, #query) == query then
+                    candidates[#candidates + 1] = { label = literal, text = text }
+                end
+            end
+        end
+        return candidates
+    end,
+
+    ---@param surface PropertyComposerInputSurface
+    open_current_property_editor = function(surface)
+        local row = nvim_editor.get_cursor_row(surface.window)
+        local line = nvim_editor.get_buffer_line(surface.buffer, row)
+        local property_id, current_value = input_buffer_parser.parse_line(line)
+        local property = property_id and property_catalog.get_property(property_id)
+        if not property_id or not property or not property.editor
+            or property.editor.type == "text" or property.editor.type == "path"
+        then
+            nvim_editor.queue_keys_without_remapping("<Tab>")
+            return
+        end
+
+        local editing_context = nvim_editor.capture_editing_context(surface.window)
+        local _, values = input_buffer_parser.parse_document(nvim_editor.get_buffer_text(surface.buffer))
+        property_value_editor.open({
+            property = property,
+            current_value = current_value,
+            context = { document_property_values = values, environment = surface.request.environment },
+            on_finish = function(value)
+                if active_surface ~= surface then
+                    return
+                end
+                nvim_editor.restore_editing_context(editing_context)
+                if value ~= nil then
+                    local formatted_declaration = input_buffer_formatter.format_declaration(property_id, value)
+                    nvim_editor.close_undo_block(surface.buffer)
+                    nvim_editor.replace_buffer_line(surface.buffer, row, formatted_declaration)
+                    nvim_editor.close_undo_block(surface.buffer)
+                end
+            end,
+        })
+    end,
+
+    ---@param surface PropertyComposerInputSurface
+    advance_to_next_property = function(surface)
+        local row = nvim_editor.get_cursor_row(surface.window)
+        nvim_editor.close_undo_block(surface.buffer)
+        local next_row = nvim_editor.ensure_blank_line_below(surface.buffer, row)
+        nvim_editor.close_undo_block(surface.buffer)
+        nvim_editor.start_insert_at({ window = surface.window, row = next_row, column = 0 })
+    end,
+}
+
+return M

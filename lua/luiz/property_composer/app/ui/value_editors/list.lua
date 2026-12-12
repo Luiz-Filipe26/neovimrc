@@ -1,0 +1,165 @@
+local choice_list = require("luiz.property_composer.app.ui.value_editors.support.choice_list")
+local color_picker = require("luiz.property_composer.app.ui.value_editors.color_picker")
+local editor_window = require("luiz.property_composer.app.ui.value_editors.support.editor_window")
+local formatter = require("luiz.property_composer.app.input_buffer_formatter")
+local keymaps = require("luiz.property_composer.app.keymaps")
+local nvim_editor = require("luiz.property_composer.support.nvim_editor")
+local slider = require("luiz.property_composer.app.ui.value_editors.slider")
+local text = require("luiz.property_composer.app.ui.value_editors.text")
+local toggle = require("luiz.property_composer.app.ui.value_editors.toggle")
+local utils = require("luiz.property_composer.support.utils")
+
+---@class PropertyListEditorRequest
+---@field title string
+---@field current_values? PropertyComposer.Scalar[]
+---@field item_type PropertyComposer.ScalarType|"color"
+---@field item_editor PropertyComposer.ListItemEditor
+---@field environment PropertyComposer.Environment
+---@field item_color? {format: PropertyComposer.ColorFormat, alpha: boolean?}
+---@field on_finish fun(value: PropertyComposer.Scalar[]?)
+
+---@class PropertyListEditorState
+---@field surface PropertyValueWindow
+---@field request PropertyListEditorRequest
+---@field items PropertyComposer.Scalar[]
+---@field close_item? fun()
+
+---@type PropertyListEditorState?
+local active_list
+local M, P
+
+---@class PropertyListEditor
+M = {
+    ---@param request PropertyListEditorRequest
+    open = function(request)
+        local items = vim.list_slice(request.current_values or {})
+        local title = request.current_values == nil and request.title .. " · No valid current value" or request.title
+        local surface = editor_window.open(title, 66, math.min(10, math.max(4, #items)), function(value)
+            P.finish_list(request, value)
+        end)
+        local list = { surface = surface, request = request, items = items }
+        active_list = list
+        P.render(list, 1)
+        keymaps.attach_list_editor(surface.buffer, {
+            next_item = function() choice_list.move(surface, #items, 1) end,
+            previous_item = function() choice_list.move(surface, #items, -1) end,
+            add_item = function() P.open_item(list, true) end,
+            edit_item = function() P.open_item(list, false) end,
+            remove_item = function() P.remove_item(list) end,
+            move_item_up = function() P.move_item(list, -1) end,
+            move_item_down = function() P.move_item(list, 1) end,
+            confirm = function() editor_window.finish(surface, items) end,
+            cancel = M.close,
+        })
+    end,
+
+    close = function()
+        local list = active_list
+        if list then
+            editor_window.finish(list.surface, nil)
+        end
+    end,
+}
+
+---@class PropertyListEditorPrivate
+P = {
+    finish_list = function(request, value)
+        local list = active_list
+        active_list = nil
+        if list and list.close_item then
+            list.close_item()
+        end
+        request.on_finish(value)
+    end,
+
+    render = function(list, row)
+        local lines = {}
+        local width = nvim_editor.get_window_text_width(list.surface.window)
+        for index, item in ipairs(list.items) do
+            lines[index] = utils.abbreviate_text(("%d  %s"):format(index, formatter.format_value(item)), width) or ""
+        end
+        editor_window.render_selection(list.surface, #lines > 0 and lines or { "No items" },
+            #lines > 0 and math.min(row, #lines) or nil)
+    end,
+
+    open_item = function(list, adding)
+        local surface = list.surface
+        local row = nvim_editor.get_cursor_row(surface.window)
+        if not adding and #list.items == 0 then return end
+        local position = adding and math.min(row + 1, #list.items + 1) or row
+        local spec = list.request
+        local request = {
+            title = adding and "Add item" or "Edit item",
+            on_finish = function(value)
+                if active_list ~= list then return end
+                list.close_item = nil
+                vim.api.nvim_set_current_win(surface.window)
+                if value ~= nil then
+                    if adding then
+                        table.insert(list.items, position, value)
+                    else
+                        list.items[position] = value
+                    end
+                    P.render(list, position)
+                end
+            end,
+        }
+        if not adding then
+            local item = list.items[row]
+            if P.matches_item_type(item, spec.item_type) then
+                request.current_value = item
+            end
+        end
+        local item_editor = spec.item_editor
+        if item_editor.type == "slider" then
+            list.close_item = slider.close
+            request.step = item_editor.step
+            request.integer = spec.item_type == "integer"
+            slider.open(request)
+        elseif item_editor.type == "toggle" then
+            list.close_item = toggle.close
+            toggle.open(request)
+        elseif item_editor.type == "color_picker" then
+            list.close_item = color_picker.close
+            request.format = spec.item_color.format
+            request.alpha = spec.item_color.alpha
+            color_picker.open(request)
+        else
+            list.close_item = text.close
+            request.scalar_type = spec.item_type
+            request.environment = spec.environment
+            if item_editor.type == "path" then
+                request.path = item_editor
+            else
+                request.placeholder = item_editor.placeholder
+            end
+            text.open(request)
+        end
+    end,
+
+    matches_item_type = function(value, kind)
+        if kind == "integer" then
+            return type(value) == "number" and value % 1 == 0
+        end
+        return type(value) == (kind == "color" and "string" or kind)
+    end,
+
+    remove_item = function(list)
+        local row = nvim_editor.get_cursor_row(list.surface.window)
+        if list.items[row] ~= nil then
+            table.remove(list.items, row)
+            P.render(list, row)
+        end
+    end,
+
+    move_item = function(list, amount)
+        local row = nvim_editor.get_cursor_row(list.surface.window)
+        local target = row + amount
+        if target >= 1 and target <= #list.items and list.items[row] ~= nil then
+            list.items[row], list.items[target] = list.items[target], list.items[row]
+            P.render(list, target)
+        end
+    end,
+}
+
+return M

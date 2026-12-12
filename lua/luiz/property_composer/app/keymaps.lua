@@ -1,0 +1,258 @@
+local defaults = {
+    activate_collection_hint = "<C-g>",
+    help = "<F1>",
+    property_composer = { confirm_composition = "<C-s>", cancel_composition = "<Esc>" },
+    composition_buffer = { open_suggestion_popup = "<C-Space>", open_value_editor = "<Tab>", advance_to_next_line = "<CR>" },
+    collection_panel = { select_next_collection = "<Right>", select_previous_collection = "<Left>" },
+    contextual_selector = {
+        select_next_collection = "<Right>",
+        select_previous_collection = "<Left>",
+        focus_next_item = "<Tab>",
+        focus_previous_item = "<S-Tab>",
+        toggle_current_item = "<Space>",
+        open_search_input = "/",
+        confirm_selection = "<CR>",
+        cancel_selection = "<Esc>",
+    },
+    value_editor = { confirm_value = "<CR>", cancel_editing = "<Esc>" },
+    slider = { increase_value = "l", decrease_value = "h" },
+    list_editor = { add_item = "a", edit_item = "e", remove_item = "d", move_item_up = "K", move_item_down = "J" },
+}
+
+local HELP_CLOSE_KEYS = { "q", "<Esc>" }
+
+---@class PropertyComposerHelpShortcut
+---@field keys string[]
+---@field description string
+
+local active_keymaps = vim.deepcopy(defaults)
+
+local M, P
+
+---@class PropertyComposerKeymaps
+M = {
+    ---@param keymaps? PropertyComposer.Keymaps
+    setup_keymaps = function(keymaps)
+        active_keymaps = vim.tbl_deep_extend(
+            "force",
+            vim.deepcopy(defaults),
+            keymaps or {}
+        )
+    end,
+
+    ---Return the first configured help key for display, or nil if there are no aliases.
+    ---@return string?
+    get_help_key = function()
+        local help_key = active_keymaps.help
+        if type(help_key) == "table" then
+            return help_key[1]
+        end
+        return help_key
+    end,
+
+    ---Format a key in Neovim notation for display in the Composer.
+    ---@param key string
+    ---@return string
+    format_key_for_display = function(key)
+        local label = vim.fn.keytrans(vim.keycode(key)):gsub("^<(.*)>$", "%1")
+        return label
+    end,
+
+    ---Return the configured shortcuts in the order shown by application help.
+    ---@return PropertyComposerHelpShortcut[]
+    get_help_shortcuts = function()
+        local composer = active_keymaps.property_composer
+        local input = active_keymaps.composition_buffer
+        local selector = active_keymaps.contextual_selector
+        local editor = active_keymaps.value_editor
+        local slider = active_keymaps.slider
+        local list = active_keymaps.list_editor
+        local shortcuts = {}
+
+        ---@type [PropertyComposer.Keymap, string][]
+        local bindings = {
+            { composer.confirm_composition, "Confirm composition" },
+            { composer.cancel_composition, "Cancel composition" },
+            { input.open_suggestion_popup, "Show property suggestions" },
+            { active_keymaps.activate_collection_hint, "Choose a collection by hint" },
+            { input.open_value_editor, "Edit the property under the cursor" },
+            { input.advance_to_next_line, "Continue on the next line" },
+            { selector.focus_next_item, "Focus the next suggestion or choice" },
+            { selector.focus_previous_item, "Focus the previous suggestion or choice" },
+            { selector.confirm_selection, "Select the focused suggestion or choice" },
+            { selector.cancel_selection, "Dismiss suggestions or choices" },
+            { selector.toggle_current_item, "Mark or unmark a choice" },
+            { editor.confirm_value, "Confirm the value" },
+            { editor.cancel_editing, "Cancel value editing" },
+            { slider.decrease_value, "Decrease the slider value" },
+            { slider.increase_value, "Increase the slider value" },
+            { list.add_item, "Add a list item" },
+            { list.edit_item, "Edit a list item" },
+            { list.remove_item, "Remove a list item" },
+            { list.move_item_up, "Move a list item up" },
+            { list.move_item_down, "Move a list item down" },
+            { active_keymaps.help, "Open help" },
+            { HELP_CLOSE_KEYS, "Close help" },
+        }
+        for _, binding in ipairs(bindings) do
+            local aliases = binding[1]
+            if type(aliases) == "string" then
+                aliases = { aliases }
+            end
+            if #aliases > 0 then
+                shortcuts[#shortcuts + 1] = {
+                    keys = vim.tbl_map(M.format_key_for_display, aliases),
+                    description = binding[2],
+                }
+            end
+        end
+
+        return shortcuts
+    end,
+
+    ---@param buffer integer
+    ---@param close_help fun()
+    attach_application_help = function(buffer, close_help)
+        P.attach(buffer, "n", { { HELP_CLOSE_KEYS, "Close help", close_help } })
+    end,
+
+    ---Attach the semantic actions used by the main document input.
+    ---@param buffer integer
+    ---@param actions PropertyComposerInputActions
+    attach_composition_input = function(buffer, actions)
+        local composer = active_keymaps.property_composer
+        local input = active_keymaps.composition_buffer
+        local bindings = {
+            { active_keymaps.help, "Open help", actions.open_application_help },
+            { P.include_shifted_control_key(composer.confirm_composition, "s"), "Confirm composition", actions.confirm_composition },
+            { input.open_suggestion_popup, "Show property suggestions", actions.open_suggestions },
+            { input.open_value_editor, "Edit property value", actions.open_value_editor },
+            { input.advance_to_next_line, "Continue on the next line", actions.advance_to_next_property },
+            { P.include_shifted_control_key(active_keymaps.activate_collection_hint, "g"), "Select a collection by hint", actions.select_collection },
+        }
+        local insert_bindings = vim.list_slice(bindings)
+        if actions.previous_value_candidate then
+            insert_bindings[#insert_bindings + 1] = {
+                active_keymaps.contextual_selector.focus_previous_item, "Previous value candidate", actions.previous_value_candidate,
+            }
+        end
+        if actions.dismiss_value_candidates then
+            insert_bindings[#insert_bindings + 1] = {
+                active_keymaps.value_editor.cancel_editing, "Dismiss value candidates or leave Insert mode", actions.dismiss_value_candidates,
+            }
+        end
+        P.attach(buffer, "i", insert_bindings)
+        bindings[#bindings + 1] = { composer.cancel_composition, "Cancel composition", actions.cancel_composition }
+        P.attach(buffer, "n", bindings)
+    end,
+
+    ---Attach navigation and selection for the property suggestions popup.
+    attach_property_suggestions = function(buffer, actions)
+        local keys = active_keymaps.contextual_selector
+        P.attach(buffer, "n", {
+            { keys.focus_next_item, "Next property", actions.next_item },
+            { keys.focus_previous_item, "Previous property", actions.previous_item },
+            { keys.confirm_selection, "Select property", actions.confirm },
+            { keys.cancel_selection, "Dismiss property suggestions", actions.cancel },
+            { P.include_shifted_control_key(active_keymaps.activate_collection_hint, "g"), "Select a collection by hint", actions.select_collection },
+        })
+    end,
+
+    ---Attach the actions offered by a value control in its own buffer.
+    attach_value_control = function(buffer, modes, actions)
+        local editor = active_keymaps.value_editor
+        local selector = active_keymaps.contextual_selector
+        local slider = active_keymaps.slider
+        local bindings = {
+            { editor.confirm_value, "Confirm value", actions.confirm },
+            { editor.cancel_editing, "Cancel editing", actions.cancel },
+        }
+        if actions.next_item then
+            bindings[#bindings + 1] = { selector.focus_next_item, "Next item", actions.next_item }
+        end
+        if actions.previous_item then
+            bindings[#bindings + 1] = { selector.focus_previous_item, "Previous item", actions.previous_item }
+        end
+        if actions.toggle then
+            bindings[#bindings + 1] = { selector.toggle_current_item, "Toggle item", actions.toggle }
+        end
+        if actions.increase then
+            bindings[#bindings + 1] = { slider.increase_value, "Increase value", actions.increase }
+        end
+        if actions.decrease then
+            bindings[#bindings + 1] = { slider.decrease_value, "Decrease value", actions.decrease }
+        end
+        P.attach(buffer, modes, bindings)
+    end,
+
+    attach_list_editor = function(buffer, actions)
+        local keys = active_keymaps.list_editor
+        local editor_keys = active_keymaps.value_editor
+
+        P.attach(buffer, "n", {
+            { keys.add_item,              "Add item",       actions.add_item },
+            { keys.edit_item,             "Edit item",      actions.edit_item },
+            { keys.remove_item,           "Remove item",    actions.remove_item },
+            { keys.move_item_up,          "Move item up",   actions.move_item_up },
+            { keys.move_item_down,        "Move item down", actions.move_item_down },
+            { active_keymaps.contextual_selector.focus_next_item, "Next item", actions.next_item },
+            { active_keymaps.contextual_selector.focus_previous_item, "Previous item", actions.previous_item },
+            { editor_keys.confirm_value,  "Confirm",        actions.confirm },
+            { editor_keys.cancel_editing, "Cancel",         actions.cancel },
+        })
+    end,
+}
+
+---@class PropertyComposerKeymapsPrivate
+P = {
+    ---@param key PropertyComposer.Keymap
+    ---@param letter string
+    ---@return PropertyComposer.Keymap
+    include_shifted_control_key = function(key, letter)
+        local aliases = key
+        if type(aliases) == "string" then
+            aliases = { aliases }
+        end
+        local plain_key = "<c-" .. letter .. ">"
+        local shifted_key = "<c-s-" .. letter .. ">"
+        for _, alias in ipairs(aliases) do
+            if alias:lower() == plain_key or alias:lower() == shifted_key then
+                return vim.list_extend(vim.deepcopy(aliases), { plain_key, shifted_key })
+            end
+        end
+        return key
+    end,
+
+    attach = function(buffer, modes, bindings)
+        local installed = {}
+
+        for _, binding in ipairs(bindings) do
+            local key, description, action = unpack(binding)
+            local keys = type(key) == "string" and { key } or key
+
+            for _, alias in ipairs(keys) do
+                local termcode = vim.api.nvim_replace_termcodes(
+                    alias, true, true, true
+                )
+
+                assert(
+                    not installed[termcode] or installed[termcode] == action,
+                    "Conflicting key: " .. alias
+                )
+
+                if not installed[termcode] then
+                    installed[termcode] = action
+
+                    vim.keymap.set(modes, alias, action, {
+                        buffer = buffer,
+                        desc = description,
+                        nowait = true,
+                        silent = true,
+                    })
+                end
+            end
+        end
+    end,
+}
+
+return M
