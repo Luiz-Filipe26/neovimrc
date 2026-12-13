@@ -28,7 +28,7 @@
 ---@class PropertyComposer.PathEditor
 ---@field type "path"
 ---@field kind PropertyComposer.PathKind
----@field allow_new? boolean Applies to the text editor for a list item. Validate document paths with the property validator.
+---@field allow_new? boolean Defaults to true. Allows nonexistent paths when editing a list item. Existing paths must match kind. Validate document paths with the property validator.
 
 
 -- ------------------------------------------------------------
@@ -67,6 +67,7 @@
 ---@class PropertyComposer.SliderEditor
 ---@field type "slider"
 ---@field step number
+---@field precision? integer Nonnegative decimal places used when stepping a decimal slider. Defaults to 6; ignored by integer sliders.
 
 
 -- ------------------------------------------------------------

@@ -83,14 +83,10 @@ P = {
     attach_actions = function(surface, request, completion)
         keymaps.attach_value_control(surface.buffer, { "n", "i" }, {
             next_item = completion and function()
-                if not inline_completion.move(completion, 1) then
-                    nvim_editor.queue_keys_without_remapping("<Tab>")
-                end
+                return inline_completion.move(completion, 1)
             end,
             previous_item = completion and function()
-                if not inline_completion.move(completion, -1) then
-                    nvim_editor.queue_keys_without_remapping("<S-Tab>")
-                end
+                return inline_completion.move(completion, -1)
             end,
             confirm = function()
                 if not completion or not inline_completion.accept(completion) then
@@ -131,10 +127,10 @@ P = {
     end,
 
     read_value = function(text, request)
-        if request.path and request.path.allow_new == false
-            and not path_completion.exists(text, request.environment.cwd, request.path.kind)
-        then
-            return nil, "Expected an existing " .. request.path.kind
+        local path = request.path
+        if path and not path_completion.accepts_path(text, request.environment.cwd, path.kind, path.allow_new) then
+            return nil, path.allow_new == false and ("Expected an existing " .. path.kind)
+                or ("Expected a " .. path.kind .. " or a new path")
         end
         local kind = request.scalar_type
         if kind == "string" or kind == "color" then

@@ -4,7 +4,7 @@
 -- All other modules, actions and UI lifecycle operations are internal.
 
 ---@class PropertyComposer.API
----@field setup fun(config: PropertyComposer.Config)
+---@field setup fun(config: PropertyComposer.Config) Requires no active composition.
 ---@field open_property_composer fun(request: PropertyComposer.ComposerRequest)
 ---@field close_property_composer fun() Cancel the active composition, if any.
 

@@ -14,6 +14,7 @@ local M, P
 M = {
     ---@param config PropertyComposer.Config
     setup = function(config)
+        assert(not active_session, "Cannot configure the Property Composer while it is open")
         keymaps.setup_keymaps(config.keymaps)
     end,
 

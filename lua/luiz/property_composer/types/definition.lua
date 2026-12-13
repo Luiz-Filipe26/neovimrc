@@ -1,7 +1,6 @@
 ---@meta
 
 ---@class PropertyComposer.ComposerDefinition
----@field id string
 ---@field title string
 ---@field elements PropertyComposer.Elements
 ---@field collections PropertyComposer.Collection[]

@@ -1,16 +1,14 @@
+local nvim_editor = require("luiz.property_composer.support.nvim_editor")
+
 local defaults = {
     activate_collection_hint = "<C-g>",
     help = "<F1>",
     property_composer = { confirm_composition = "<C-s>", cancel_composition = "<Esc>" },
     composition_buffer = { open_suggestion_popup = "<C-Space>", open_value_editor = "<Tab>", advance_to_next_line = "<CR>" },
-    collection_panel = { select_next_collection = "<Right>", select_previous_collection = "<Left>" },
     contextual_selector = {
-        select_next_collection = "<Right>",
-        select_previous_collection = "<Left>",
         focus_next_item = "<Tab>",
         focus_previous_item = "<S-Tab>",
         toggle_current_item = "<Space>",
-        open_search_input = "/",
         confirm_selection = "<CR>",
         cancel_selection = "<Esc>",
     },
@@ -25,7 +23,7 @@ local HELP_CLOSE_KEYS = { "q", "<Esc>" }
 ---@field keys string[]
 ---@field description string
 
-local active_keymaps = vim.deepcopy(defaults)
+local active_keymaps = defaults
 
 local M, P
 
@@ -33,14 +31,10 @@ local M, P
 M = {
     ---@param keymaps? PropertyComposer.Keymaps
     setup_keymaps = function(keymaps)
-        active_keymaps = vim.tbl_deep_extend(
-            "force",
-            vim.deepcopy(defaults),
-            keymaps or {}
-        )
+        active_keymaps = vim.deepcopy(vim.tbl_deep_extend("force", defaults, keymaps or {}))
     end,
 
-    ---Return the first configured help key for display, or nil if there are no aliases.
+    ---Return the first active help key for display, or nil if there are no aliases.
     ---@return string?
     get_help_key = function()
         local help_key = active_keymaps.help
@@ -71,21 +65,21 @@ M = {
 
         ---@type [PropertyComposer.Keymap, string][]
         local bindings = {
-            { composer.confirm_composition, "Confirm composition" },
+            { P.include_shifted_control_key(composer.confirm_composition, "s"), "Confirm composition" },
             { composer.cancel_composition, "Cancel composition" },
             { input.open_suggestion_popup, "Show property suggestions" },
-            { active_keymaps.activate_collection_hint, "Choose a collection by hint" },
-            { input.open_value_editor, "Edit the property under the cursor" },
-            { input.advance_to_next_line, "Continue on the next line" },
-            { selector.focus_next_item, "Focus the next suggestion or choice" },
-            { selector.focus_previous_item, "Focus the previous suggestion or choice" },
-            { selector.confirm_selection, "Select the focused suggestion or choice" },
-            { selector.cancel_selection, "Dismiss suggestions or choices" },
-            { selector.toggle_current_item, "Mark or unmark a choice" },
-            { editor.confirm_value, "Confirm the value" },
-            { editor.cancel_editing, "Cancel value editing" },
-            { slider.decrease_value, "Decrease the slider value" },
-            { slider.increase_value, "Increase the slider value" },
+            { P.include_shifted_control_key(active_keymaps.activate_collection_hint, "g"), "Choose a collection by hint" },
+            { input.open_value_editor, "Edit a value or move to the next inline candidate" },
+            { input.advance_to_next_line, "Accept inline candidate or continue on the next line" },
+            { selector.focus_next_item, "Next suggestion, choice, list item, or color channel" },
+            { selector.focus_previous_item, "Previous suggestion, item, channel, or inline candidate" },
+            { selector.confirm_selection, "Select the focused property suggestion" },
+            { selector.cancel_selection, "Dismiss property suggestions" },
+            { selector.toggle_current_item, "Toggle a choice or Boolean value" },
+            { editor.confirm_value, "Accept list item completion or confirm the editor" },
+            { editor.cancel_editing, "Dismiss inline candidates or cancel value editing" },
+            { slider.decrease_value, "Decrease the slider value or color channel" },
+            { slider.increase_value, "Increase the slider value or color channel" },
             { list.add_item, "Add a list item" },
             { list.edit_item, "Edit a list item" },
             { list.remove_item, "Remove a list item" },
@@ -101,7 +95,7 @@ M = {
             end
             if #aliases > 0 then
                 shortcuts[#shortcuts + 1] = {
-                    keys = vim.tbl_map(M.format_key_for_display, aliases),
+                    keys = vim.list.unique(vim.tbl_map(M.format_key_for_display, aliases)),
                     description = binding[2],
                 }
             end
@@ -126,7 +120,10 @@ M = {
             { active_keymaps.help, "Open help", actions.open_application_help },
             { P.include_shifted_control_key(composer.confirm_composition, "s"), "Confirm composition", actions.confirm_composition },
             { input.open_suggestion_popup, "Show property suggestions", actions.open_suggestions },
-            { input.open_value_editor, "Edit property value", actions.open_value_editor },
+            {
+                input.open_value_editor, "Edit property value", actions.open_value_editor,
+                pass_through_when_unhandled = true,
+            },
             { input.advance_to_next_line, "Continue on the next line", actions.advance_to_next_property },
             { P.include_shifted_control_key(active_keymaps.activate_collection_hint, "g"), "Select a collection by hint", actions.select_collection },
         }
@@ -134,6 +131,7 @@ M = {
         if actions.previous_value_candidate then
             insert_bindings[#insert_bindings + 1] = {
                 active_keymaps.contextual_selector.focus_previous_item, "Previous value candidate", actions.previous_value_candidate,
+                pass_through_when_unhandled = true,
             }
         end
         if actions.dismiss_value_candidates then
@@ -168,10 +166,16 @@ M = {
             { editor.cancel_editing, "Cancel editing", actions.cancel },
         }
         if actions.next_item then
-            bindings[#bindings + 1] = { selector.focus_next_item, "Next item", actions.next_item }
+            bindings[#bindings + 1] = {
+                selector.focus_next_item, "Next item", actions.next_item,
+                pass_through_when_unhandled = true,
+            }
         end
         if actions.previous_item then
-            bindings[#bindings + 1] = { selector.focus_previous_item, "Previous item", actions.previous_item }
+            bindings[#bindings + 1] = {
+                selector.focus_previous_item, "Previous item", actions.previous_item,
+                pass_through_when_unhandled = true,
+            }
         end
         if actions.toggle then
             bindings[#bindings + 1] = { selector.toggle_current_item, "Toggle item", actions.toggle }
@@ -243,7 +247,15 @@ P = {
                 if not installed[termcode] then
                     installed[termcode] = action
 
-                    vim.keymap.set(modes, alias, action, {
+                    local callback = action
+                    if binding.pass_through_when_unhandled then
+                        callback = function()
+                            if action() == false then
+                                nvim_editor.queue_keys_without_remapping(alias)
+                            end
+                        end
+                    end
+                    vim.keymap.set(modes, alias, callback, {
                         buffer = buffer,
                         desc = description,
                         nowait = true,

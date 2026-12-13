@@ -10,6 +10,7 @@ local formatter = require("luiz.property_composer.app.input_buffer_formatter")
 ---@field max? number
 ---@field step number
 ---@field integer? boolean
+---@field precision? integer
 ---@field on_finish fun(value: number?)
 
 ---@type PropertyValueWindow?
@@ -25,6 +26,8 @@ M = {
             assert(request.step % 1 == 0, "An integer slider requires an integer step")
             request.min = request.min and math.ceil(request.min)
             request.max = request.max and math.floor(request.max)
+        elseif request.precision ~= nil then
+            assert(request.precision >= 0, "Slider precision must be nonnegative")
         end
         assert(not (request.min and request.max and request.min > request.max), "Slider minimum exceeds maximum")
         local surface = editor_window.open(request.title, 46, 2, request.on_finish)
@@ -61,9 +64,11 @@ P = {
     step = function(surface, request, draft, direction)
         local next_value = draft.value + direction * request.step
         if math.abs(next_value) < math.huge then
-            -- Avoid adding binary rounding noise to ordinary decimal steps.
-            local rounded = tonumber(("%.15g"):format(next_value))
-            draft.value = P.clamp(rounded or next_value, request.min, request.max)
+            if not request.integer then
+                local decimal_format = "%." .. (request.precision or 6) .. "f"
+                next_value = tonumber(vim.fn.printf(decimal_format, next_value))
+            end
+            draft.value = P.clamp(next_value, request.min, request.max)
             draft.has_current_value = true
             P.render(surface, draft, request)
         end
@@ -76,7 +81,7 @@ P = {
         end
         local range = "Step " .. formatter.format_value(request.step)
         if request.min and request.max and request.min < request.max then
-            local stops = 12
+            local stops = 20
             local marker = math.floor((draft.value - request.min) / (request.max - request.min) * stops + 0.5)
             if marker == marker then
                 range = ("%s %s●%s %s"):format(formatter.format_value(request.min),

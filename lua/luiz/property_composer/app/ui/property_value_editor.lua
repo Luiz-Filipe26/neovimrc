@@ -99,7 +99,7 @@ P = {
             local bounds = property.constraints or {}
             return slider, {
                 step = editor.step, min = bounds.min, max = bounds.max, current_value = value,
-                integer = property.type == "integer",
+                integer = property.type == "integer", precision = editor.precision,
             }
         elseif property.type == "color" and editor.type == "color_picker" then
             return color_picker, {

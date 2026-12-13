@@ -23,13 +23,13 @@ local utils = require("luiz.property_composer.support.utils")
 
 ---@class PropertyComposerInputActions
 ---@field open_suggestions fun()
----@field open_value_editor fun()
+---@field open_value_editor fun(): boolean Whether the action handled the key.
 ---@field advance_to_next_property fun()
 ---@field select_collection fun()
 ---@field confirm_composition fun()
 ---@field cancel_composition fun()
 ---@field open_application_help fun()
----@field previous_value_candidate? fun()
+---@field previous_value_candidate? fun(): boolean
 ---@field dismiss_value_candidates? fun()
 
 ---@class PropertyComposerInputSurface
@@ -139,17 +139,14 @@ P = {
         keymaps.attach_composition_input(surface.buffer, {
             open_suggestions = function() P.open_property_suggestions(surface) end,
             open_value_editor = function()
-                if not inline_completion.move(surface.completion, 1) then
-                    P.open_current_property_editor(surface)
-                end
+                return inline_completion.move(surface.completion, 1) or P.open_current_property_editor(surface)
             end,
             previous_value_candidate = function()
-                if not inline_completion.move(surface.completion, -1) then
-                    nvim_editor.queue_keys_without_remapping("<S-Tab>")
-                end
+                return inline_completion.move(surface.completion, -1)
             end,
             dismiss_value_candidates = function()
                 if not inline_completion.dismiss(surface.completion) then
+                    -- Use native Escape to leave Insert mode after completion has closed.
                     nvim_editor.queue_keys_without_remapping("<Esc>")
                 end
             end,
@@ -372,8 +369,7 @@ P = {
         if not property_id or not property or not property.editor
             or property.editor.type == "text" or property.editor.type == "path"
         then
-            nvim_editor.queue_keys_without_remapping("<Tab>")
-            return
+            return false
         end
 
         local editing_context = nvim_editor.capture_editing_context(surface.window)
@@ -395,6 +391,7 @@ P = {
                 end
             end,
         })
+        return true
     end,
 
     ---@param surface PropertyComposerInputSurface

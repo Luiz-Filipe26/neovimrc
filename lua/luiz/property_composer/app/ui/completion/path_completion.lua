@@ -75,14 +75,25 @@ M = {
         return candidates
     end,
 
+    ---Accept a path of the requested kind, or an unused path when creation is allowed.
     ---@param path string
     ---@param cwd string
     ---@param kind PropertyComposer.PathKind
+    ---@param allow_new? boolean Defaults to true.
     ---@return boolean
-    exists = function(path, cwd, kind)
-        if path == "" then return false end
-        local stat = vim.uv.fs_stat(P.resolve(path, cwd))
-        return stat ~= nil and stat.type == kind
+    accepts_path = function(path, cwd, kind, allow_new)
+        if path == "" then return allow_new ~= false end
+        local absolute_path = P.resolve(path, cwd)
+        local stat, _, stat_error = vim.uv.fs_stat(absolute_path)
+        if stat then
+            return stat.type == kind
+        end
+        if allow_new == false or stat_error ~= "ENOENT" then
+            return false
+        end
+        -- A dangling symlink still occupies the path.
+        local _, _, link_error = vim.uv.fs_lstat(absolute_path)
+        return link_error == "ENOENT"
     end,
 }
 

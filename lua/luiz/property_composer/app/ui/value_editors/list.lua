@@ -114,6 +114,7 @@ P = {
         if item_editor.type == "slider" then
             list.close_item = slider.close
             request.step = item_editor.step
+            request.precision = item_editor.precision
             request.integer = spec.item_type == "integer"
             slider.open(request)
         elseif item_editor.type == "toggle" then

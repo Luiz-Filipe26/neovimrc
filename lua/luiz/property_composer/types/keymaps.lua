@@ -16,17 +16,10 @@
 ---@field open_value_editor? PropertyComposer.Keymap
 ---@field advance_to_next_line? PropertyComposer.Keymap
 
----@class PropertyComposer.CollectionPanelKeymaps
----@field select_next_collection? PropertyComposer.Keymap
----@field select_previous_collection? PropertyComposer.Keymap
-
 ---@class PropertyComposer.ContextualSelectorKeymaps
----@field select_next_collection? PropertyComposer.Keymap
----@field select_previous_collection? PropertyComposer.Keymap
 ---@field focus_next_item? PropertyComposer.Keymap
 ---@field focus_previous_item? PropertyComposer.Keymap
 ---@field toggle_current_item? PropertyComposer.Keymap
----@field open_search_input? PropertyComposer.Keymap
 ---@field confirm_selection? PropertyComposer.Keymap
 ---@field cancel_selection? PropertyComposer.Keymap
 
@@ -48,7 +41,6 @@
 ---@class PropertyComposer.Keymaps
 ---@field property_composer? PropertyComposer.ComposerKeymaps
 ---@field composition_buffer? PropertyComposer.CompositionBufferKeymaps
----@field collection_panel? PropertyComposer.CollectionPanelKeymaps
 ---@field contextual_selector? PropertyComposer.ContextualSelectorKeymaps
 ---@field slider? PropertyComposer.SliderKeymaps
 ---@field value_editor? PropertyComposer.ValueEditorKeymaps
