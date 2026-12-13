@@ -4,6 +4,7 @@ local list = require("luiz.property_composer.app.ui.value_editors.list")
 local multi_select = require("luiz.property_composer.app.ui.value_editors.multi_select")
 local single_select = require("luiz.property_composer.app.ui.value_editors.single_select")
 local slider = require("luiz.property_composer.app.ui.value_editors.slider")
+local text = require("luiz.property_composer.app.ui.value_editors.text")
 local toggle = require("luiz.property_composer.app.ui.value_editors.toggle")
 
 local BOOLEAN_OPTIONS = {
@@ -28,13 +29,13 @@ local M, P
 M = {
     ---Open the appropriate control and return immediately.
     ---@param request PropertyValueEditorRequest
+    ---@return boolean opened
     open = function(request)
         M.close()
         local property = request.property
         local control, control_request = P.prepare_control(request)
         if not control then
-            request.on_finish(nil)
-            return
+            return false
         end
         local interaction = { close = control.close }
         active_editor = interaction
@@ -50,6 +51,7 @@ M = {
             M.close()
             error(failure, 0)
         end
+        return true
     end,
 
     ---Cancel the active value editor, if any.
@@ -70,6 +72,19 @@ P = {
         local property = request.property
         local editor = property.editor
         local value = request.current_value
+        if editor and (editor.type == "text" or editor.type == "path")
+            or (not editor and property.type == "string")
+        then
+            local kind = property.type
+            local expected_type = kind == "integer" and "number" or kind == "color" and "string" or kind
+            return text, {
+                scalar_type = kind,
+                current_value = type(value) == expected_type and value or nil,
+                placeholder = editor and editor.type == "text" and editor.placeholder or nil,
+                path = editor and editor.type == "path" and editor or nil,
+                environment = request.context.environment,
+            }
+        end
         if not editor then return end
 
         if property.type == "enum" and editor.type == "single_select" then

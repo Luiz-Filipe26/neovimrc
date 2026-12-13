@@ -5,6 +5,8 @@ local nvim_editor = require("luiz.property_composer.support.nvim_editor")
 local CHANNELS = { "R", "G", "B", "A" }
 local samples = nvim_editor.create_namespace_ctx()
 local SAMPLE_HIGHLIGHT = "PropertyComposerColorSample"
+local CHANNEL_HIGHLIGHTS = { "PropertyComposerRed", "PropertyComposerGreen", "PropertyComposerBlue" }
+local COLOR_SQUARE = "■"
 
 ---@class PropertyColorPickerRequest
 ---@field title string
@@ -30,8 +32,7 @@ M = {
         keymaps.attach_value_control(surface.buffer, "n", {
             next_item = function() P.move_channel(surface, draft, 1) end,
             previous_item = function() P.move_channel(surface, draft, -1) end,
-            increase = function() P.adjust(surface, draft, 1) end,
-            decrease = function() P.adjust(surface, draft, -1) end,
+            adjust = function(steps) P.adjust(surface, draft, steps) end,
             confirm = function() editor_window.finish(surface, P.to_hex(channels)) end,
             cancel = M.close,
         })
@@ -75,10 +76,10 @@ P = {
         nvim_editor.move_cursor_to_line_start(surface.window, next_row)
     end,
 
-    adjust = function(surface, draft, direction)
+    adjust = function(surface, draft, steps)
         local channel = nvim_editor.get_cursor_row(surface.window)
         if channel <= #draft.channels then
-            draft.channels[channel] = math.max(0, math.min(255, draft.channels[channel] + direction))
+            draft.channels[channel] = math.max(0, math.min(255, draft.channels[channel] + steps))
             draft.has_current_value = true
             P.render(surface, draft, channel)
         end
@@ -88,13 +89,27 @@ P = {
         local lines = {}
         for index, value in ipairs(draft.channels) do
             lines[index] = ("  %s  %3d"):format(CHANNELS[index], value)
+            if CHANNEL_HIGHLIGHTS[index] then
+                lines[index] = lines[index] .. "  " .. COLOR_SQUARE
+            end
         end
         local color = P.to_hex(draft.channels)
-        lines[#lines + 1] = "  ■  " .. color .. (draft.has_current_value and "" or " · No valid current value")
+        lines[#lines + 1] = "  " .. COLOR_SQUARE .. "  " .. color
+            .. (draft.has_current_value and "" or " · No valid current value")
         editor_window.render_selection(surface, lines, focused_row)
-        vim.api.nvim_set_hl(0, SAMPLE_HIGHLIGHT, { fg = P.preview_color(draft.channels) })
-        samples:highlight(surface.buffer, {
-            row = #lines, start_column = 2, end_column = #"  ■", hl_group = SAMPLE_HIGHLIGHT, clear_buffer = true,
+        samples:clear_buffer(surface.buffer)
+        for index, highlight in ipairs(CHANNEL_HIGHLIGHTS) do
+            local isolated_channel = { 0, 0, 0 }
+            isolated_channel[index] = draft.channels[index]
+            P.highlight_sample(surface.buffer, index, #lines[index] - #COLOR_SQUARE, highlight, P.to_hex(isolated_channel))
+        end
+        P.highlight_sample(surface.buffer, #lines, 2, SAMPLE_HIGHLIGHT, P.preview_color(draft.channels))
+    end,
+
+    highlight_sample = function(buffer, row, column, highlight, color)
+        vim.api.nvim_set_hl(0, highlight, { fg = color })
+        samples:highlight(buffer, {
+            row = row, start_column = column, end_column = column + #COLOR_SQUARE, hl_group = highlight,
         })
     end,
 

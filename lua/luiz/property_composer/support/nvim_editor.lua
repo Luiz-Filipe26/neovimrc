@@ -47,7 +47,7 @@ local ROUNDED_BORDER_SIZE = 2
 ---@field id integer Native Neovim namespace ID.
 ---@field clear_buffer fun(self: NvimEditorNamespaceContext, buffer_id: integer)
 ---@field highlight fun(self: NvimEditorNamespaceContext, buffer_id: integer, config: NvimEditorHighlightConfig)
----@field set_virtual_lines fun(self: NvimEditorNamespaceContext, buffer_id: integer, config: NvimEditorVirtualLinesConfig)
+---@field set_virtual_lines fun(self: NvimEditorNamespaceContext, buffer_id: integer, config: NvimEditorVirtualLinesConfig): integer Returns the extmark ID.
 
 ---@alias ResizeScope "editor"|"window"|"window_and_editor"
 
@@ -437,7 +437,7 @@ M = {
                 })
             end,
             set_virtual_lines = function(self, buffer_id, config)
-                vim.api.nvim_buf_set_extmark(buffer_id, self.id, config.row - 1, 0, {
+                return vim.api.nvim_buf_set_extmark(buffer_id, self.id, config.row - 1, 0, {
                     virt_lines = config.lines,
                     virt_lines_above = config.above,
                 })

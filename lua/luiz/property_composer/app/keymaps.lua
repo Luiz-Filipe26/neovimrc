@@ -4,7 +4,7 @@ local defaults = {
     activate_collection_hint = "<C-g>",
     help = "<F1>",
     property_composer = { confirm_composition = "<C-s>", cancel_composition = "<Esc>" },
-    composition_buffer = { open_suggestion_popup = "<C-Space>", open_value_editor = "<Tab>", advance_to_next_line = "<CR>" },
+    composition_buffer = { request_contextual_assistance = "<C-Space>", advance_to_next_line = "<CR>" },
     contextual_selector = {
         focus_next_item = "<Tab>",
         focus_previous_item = "<S-Tab>",
@@ -13,11 +13,17 @@ local defaults = {
         cancel_selection = "<Esc>",
     },
     value_editor = { confirm_value = "<CR>", cancel_editing = "<Esc>" },
-    slider = { increase_value = "l", decrease_value = "h" },
+    slider = {
+        increase_value = "l", decrease_value = "h",
+        increase_value_coarsely = "L", decrease_value_coarsely = "H",
+    },
     list_editor = { add_item = "a", edit_item = "e", remove_item = "d", move_item_up = "K", move_item_down = "J" },
 }
 
 local HELP_CLOSE_KEYS = { "q", "<Esc>" }
+local COARSE_STEP_COUNT = 10
+local DISPLAY_MODIFIERS = { C = "Ctrl", S = "Shift", M = "Alt", A = "Alt", D = "Super" }
+local DISPLAY_KEYS = { CR = "Enter", BS = "Backspace", Del = "Delete", Bslash = "\\", lt = "<" }
 
 ---@class PropertyComposerHelpShortcut
 ---@field keys string[]
@@ -48,8 +54,7 @@ M = {
     ---@param key string
     ---@return string
     format_key_for_display = function(key)
-        local label = vim.fn.keytrans(vim.keycode(key)):gsub("^<(.*)>$", "%1")
-        return label
+        return (vim.fn.keytrans(vim.keycode(key)):gsub("<([^<>]+)>", P.format_display_key_chord))
     end,
 
     ---Return the configured shortcuts in the order shown by application help.
@@ -67,19 +72,20 @@ M = {
         local bindings = {
             { P.include_shifted_control_key(composer.confirm_composition, "s"), "Confirm composition" },
             { composer.cancel_composition, "Cancel composition" },
-            { input.open_suggestion_popup, "Show property suggestions" },
+            { input.request_contextual_assistance, "Show properties or edit the current value" },
             { P.include_shifted_control_key(active_keymaps.activate_collection_hint, "g"), "Choose a collection by hint" },
-            { input.open_value_editor, "Edit a value or move to the next inline candidate" },
             { input.advance_to_next_line, "Accept inline candidate or continue on the next line" },
-            { selector.focus_next_item, "Next suggestion, choice, list item, or color channel" },
+            { selector.focus_next_item, "Next suggestion, choice, list item, channel, or inline candidate" },
             { selector.focus_previous_item, "Previous suggestion, item, channel, or inline candidate" },
             { selector.confirm_selection, "Select the focused property suggestion" },
             { selector.cancel_selection, "Dismiss property suggestions" },
             { selector.toggle_current_item, "Toggle a choice or Boolean value" },
-            { editor.confirm_value, "Accept list item completion or confirm the editor" },
+            { editor.confirm_value, "Accept path completion or confirm the editor" },
             { editor.cancel_editing, "Dismiss inline candidates or cancel value editing" },
             { slider.decrease_value, "Decrease the slider value or color channel" },
             { slider.increase_value, "Increase the slider value or color channel" },
+            { slider.decrease_value_coarsely, "Decrease the slider or color channel by ten steps" },
+            { slider.increase_value_coarsely, "Increase the slider or color channel by ten steps" },
             { list.add_item, "Add a list item" },
             { list.edit_item, "Edit a list item" },
             { list.remove_item, "Remove a list item" },
@@ -119,21 +125,15 @@ M = {
         local bindings = {
             { active_keymaps.help, "Open help", actions.open_application_help },
             { P.include_shifted_control_key(composer.confirm_composition, "s"), "Confirm composition", actions.confirm_composition },
-            { input.open_suggestion_popup, "Show property suggestions", actions.open_suggestions },
-            {
-                input.open_value_editor, "Edit property value", actions.open_value_editor,
-                pass_through_when_unhandled = true,
-            },
+            { input.request_contextual_assistance, "Show properties or edit the current value", actions.request_contextual_assistance },
             { input.advance_to_next_line, "Continue on the next line", actions.advance_to_next_property },
             { P.include_shifted_control_key(active_keymaps.activate_collection_hint, "g"), "Select a collection by hint", actions.select_collection },
         }
-        local insert_bindings = vim.list_slice(bindings)
-        if actions.previous_value_candidate then
-            insert_bindings[#insert_bindings + 1] = {
-                active_keymaps.contextual_selector.focus_previous_item, "Previous value candidate", actions.previous_value_candidate,
-                pass_through_when_unhandled = true,
-            }
-        end
+        local selector = active_keymaps.contextual_selector
+        local insert_bindings = vim.list_extend(vim.list_slice(bindings), {
+            { selector.focus_next_item, "Next value candidate", actions.next_value_candidate, pass_through_when_unhandled = true },
+            { selector.focus_previous_item, "Previous value candidate", actions.previous_value_candidate, pass_through_when_unhandled = true },
+        })
         if actions.dismiss_value_candidates then
             insert_bindings[#insert_bindings + 1] = {
                 active_keymaps.value_editor.cancel_editing, "Dismiss value candidates or leave Insert mode", actions.dismiss_value_candidates,
@@ -180,11 +180,13 @@ M = {
         if actions.toggle then
             bindings[#bindings + 1] = { selector.toggle_current_item, "Toggle item", actions.toggle }
         end
-        if actions.increase then
-            bindings[#bindings + 1] = { slider.increase_value, "Increase value", actions.increase }
-        end
-        if actions.decrease then
-            bindings[#bindings + 1] = { slider.decrease_value, "Decrease value", actions.decrease }
+        if actions.adjust then
+            vim.list_extend(bindings, {
+                { slider.increase_value, "Increase value", function() actions.adjust(1) end },
+                { slider.decrease_value, "Decrease value", function() actions.adjust(-1) end },
+                { slider.increase_value_coarsely, "Increase by ten steps", function() actions.adjust(COARSE_STEP_COUNT) end },
+                { slider.decrease_value_coarsely, "Decrease by ten steps", function() actions.adjust(-COARSE_STEP_COUNT) end },
+            })
         end
         P.attach(buffer, modes, bindings)
     end,
@@ -209,6 +211,21 @@ M = {
 
 ---@class PropertyComposerKeymapsPrivate
 P = {
+    ---Format one special key, preserving literal letter case.
+    ---@param chord string Canonical Neovim key notation without angle brackets.
+    ---@return string
+    format_display_key_chord = function(chord)
+        local parts = {}
+        local modifier, key = chord:match("^([CMSAD])%-(.+)$")
+        while modifier do
+            parts[#parts + 1] = DISPLAY_MODIFIERS[modifier]
+            chord = key
+            modifier, key = chord:match("^([CMSAD])%-(.+)$")
+        end
+        parts[#parts + 1] = DISPLAY_KEYS[chord] or chord
+        return table.concat(parts, "+")
+    end,
+
     ---@param key PropertyComposer.Keymap
     ---@param letter string
     ---@return PropertyComposer.Keymap

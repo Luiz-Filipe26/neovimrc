@@ -12,8 +12,7 @@
 ---@field cancel_composition? PropertyComposer.Keymap
 
 ---@class PropertyComposer.CompositionBufferKeymaps
----@field open_suggestion_popup? PropertyComposer.Keymap
----@field open_value_editor? PropertyComposer.Keymap
+---@field request_contextual_assistance? PropertyComposer.Keymap Request contextual assistance in the document.
 ---@field advance_to_next_line? PropertyComposer.Keymap
 
 ---@class PropertyComposer.ContextualSelectorKeymaps
@@ -26,6 +25,8 @@
 ---@class PropertyComposer.SliderKeymaps
 ---@field increase_value? PropertyComposer.Keymap
 ---@field decrease_value? PropertyComposer.Keymap
+---@field increase_value_coarsely? PropertyComposer.Keymap
+---@field decrease_value_coarsely? PropertyComposer.Keymap
 
 ---@class PropertyComposer.ValueEditorKeymaps
 ---@field confirm_value? PropertyComposer.Keymap

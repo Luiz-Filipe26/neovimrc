@@ -1,3 +1,4 @@
+local ASSIGNMENT_OPERATOR = "="
 local NON_WHITESPACE_PATTERN = "%S"
 local PROPERTY_NAME_PATTERN = "^%s*([^%s]+)%s*$"
 local DOCUMENT_LINE_PATTERN = "([^\n]*)\n"
@@ -36,6 +37,14 @@ local M, P
 
 ---@class PropertyInputBufferParser
 M = {
+    ---Return the first byte column after the assignment operator, even without a value.
+    ---@param line_text string
+    ---@return integer? column Zero-based byte offset, or nil without an assignment.
+    get_value_assignment_column = function(line_text)
+        local _, operator_end = line_text:find(ASSIGNMENT_OPERATOR, 1, true)
+        return operator_end
+    end,
+
     ---Read one line of the property document. Blank lines return no declaration.
     ---An incomplete declaration retains its name and any value text in the error.
     ---@param line_text string
@@ -47,7 +56,7 @@ M = {
             return nil, nil, nil
         end
 
-        local assignment_position = line_text:find("=", 1, true)
+        local assignment_position = M.get_value_assignment_column(line_text)
         local property_text = assignment_position and line_text:sub(1, assignment_position - 1) or line_text
         local property_id = property_text:match(PROPERTY_NAME_PATTERN)
         if not property_id then
@@ -78,7 +87,7 @@ M = {
     ---@param line_prefix string
     ---@return PropertyInputValuePrefix?
     parse_value_prefix = function(line_prefix)
-        local assignment = line_prefix:find("=", 1, true)
+        local assignment = M.get_value_assignment_column(line_prefix)
         if not assignment then return end
         local property_id = line_prefix:sub(1, assignment - 1):match(PROPERTY_NAME_PATTERN)
         if not property_id then return end

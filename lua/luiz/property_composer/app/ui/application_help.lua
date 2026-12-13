@@ -102,8 +102,8 @@ P = {
             "",
             "  Edit the document directly, with one property per line.",
             "  Browse collections to see which properties are available.",
-            "  Use suggestions to insert a property or jump to an existing one.",
-            "  Specialized editors apply their changes to the text on confirmation.",
+            "  Choose a suggestion to insert or revisit a property and edit its value.",
+            "  Confirm a value on the last declaration to continue on the next line.",
             "",
         })
         return lines

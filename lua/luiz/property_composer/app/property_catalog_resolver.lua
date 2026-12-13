@@ -60,18 +60,18 @@ M = {
         return properties
     end,
 
-    ---Suggest available properties by name prefix. With no filter, omit declared properties.
+    ---Suggest available properties by name prefix, optionally excluding declarations.
     ---@param collection_id PropertyComposer.CollectionId
     ---@param filter_text string
     ---@param context PropertyComposer.Context
-    ---@param declared_properties DeclaredDocumentProperties
+    ---@param excluded_properties? DeclaredDocumentProperties
     ---@return PropertyCatalogEntry[]
-    get_property_suggestions = function(collection_id, filter_text, context, declared_properties)
+    get_property_suggestions = function(collection_id, filter_text, context, excluded_properties)
         local name_prefix = filter_text:lower()
         local suggestions = {}
 
         for _, property in ipairs(M.get_properties_by_collection(collection_id)) do
-            if P.should_suggest_property(property, name_prefix, context, declared_properties) then
+            if P.should_suggest_property(property, name_prefix, context, excluded_properties) then
                 suggestions[#suggestions + 1] = property
             end
         end
@@ -182,14 +182,12 @@ P = {
     ---@param property PropertyCatalogEntry
     ---@param name_prefix string Already lowercased.
     ---@param context PropertyComposer.Context
-    ---@param declared_properties DeclaredDocumentProperties
+    ---@param excluded_properties? DeclaredDocumentProperties
     ---@return boolean
-    should_suggest_property = function(property, name_prefix, context, declared_properties)
-        if name_prefix == "" then
-            if declared_properties[property.id] then
-                return false
-            end
-        elseif property.id:lower():sub(1, #name_prefix) ~= name_prefix then
+    should_suggest_property = function(property, name_prefix, context, excluded_properties)
+        if (excluded_properties and excluded_properties[property.id])
+            or property.id:lower():sub(1, #name_prefix) ~= name_prefix
+        then
             return false
         end
 

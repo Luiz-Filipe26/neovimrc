@@ -31,9 +31,16 @@ M = {
         local completion = request.path and P.attach_paths(surface, request.path, request.environment.cwd)
         P.attach_actions(surface, request, completion)
         P.show_placeholder(surface, request.placeholder)
-        local last_row = vim.api.nvim_buf_line_count(surface.buffer)
-        local last_line = nvim_editor.get_buffer_line(surface.buffer, last_row)
-        nvim_editor.start_insert_at({ window = surface.window, row = last_row, column = #last_line })
+        if nvim_editor.is_in_insert_mode() then
+            -- The prior Insert mode ends when the opening keymap returns.
+            vim.schedule(function()
+                if surface.on_finish then
+                    P.start_typing(surface)
+                end
+            end)
+        else
+            P.start_typing(surface)
+        end
     end,
 
     close = function()
@@ -45,6 +52,13 @@ M = {
 
 ---@class PropertyTextEditorPrivate
 P = {
+    ---@param surface PropertyValueWindow
+    start_typing = function(surface)
+        local last_row = vim.api.nvim_buf_line_count(surface.buffer)
+        local last_line = nvim_editor.get_buffer_line(surface.buffer, last_row)
+        nvim_editor.start_insert_at({ window = surface.window, row = last_row, column = #last_line })
+    end,
+
     initial_text = function(value)
         if value == nil then return "" end
         if type(value) == "string" then return value end

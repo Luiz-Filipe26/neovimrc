@@ -39,8 +39,7 @@ M = {
         }
         P.render(surface, draft, request)
         keymaps.attach_value_control(surface.buffer, "n", {
-            increase = function() P.step(surface, request, draft, 1) end,
-            decrease = function() P.step(surface, request, draft, -1) end,
+            adjust = function(steps) P.step(surface, request, draft, steps) end,
             confirm = function() editor_window.finish(surface, draft.value) end,
             cancel = M.close,
         })
@@ -61,8 +60,8 @@ P = {
         return value
     end,
 
-    step = function(surface, request, draft, direction)
-        local next_value = draft.value + direction * request.step
+    step = function(surface, request, draft, steps)
+        local next_value = draft.value + steps * request.step
         if math.abs(next_value) < math.huge then
             if not request.integer then
                 local decimal_format = "%." .. (request.precision or 6) .. "f"

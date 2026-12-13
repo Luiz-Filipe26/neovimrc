@@ -85,7 +85,7 @@ P = {
             window_config = vim.tbl_extend("error", layout.document, {
                 border = "rounded",
                 style = "minimal",
-                title = " Document ",
+                title = "   Document ",
             }),
             environment = request.environment,
             auto_suggestion = request.auto_suggestion,

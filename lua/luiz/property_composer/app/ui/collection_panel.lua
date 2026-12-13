@@ -5,7 +5,7 @@ local utils = require("luiz.property_composer.support.utils")
 
 local active_collection_marks = nvim_editor.create_namespace_ctx()
 local COLLECTION_SEPARATOR = "   "
-local PROPERTY_SEPARATOR = " "
+local PROPERTY_SEPARATOR = " • "
 
 ---@class PropertyComposerCollectionPanelRequest
 ---@field title string
@@ -147,10 +147,10 @@ P = {
     format_panel_title = function(title)
         local help_key = keymaps.get_help_key()
         if not help_key then
-            return utils.to_single_line(title)
+            return "   " .. utils.to_single_line(title)
         end
         local display_key = keymaps.format_key_for_display(help_key)
-        return utils.to_single_line(title) .. " · " .. display_key .. " Help"
+        return "   " .. utils.to_single_line(title) .. " · " .. display_key .. " Help"
     end,
 
     ---@param collections PropertyComposer.Collection[]
