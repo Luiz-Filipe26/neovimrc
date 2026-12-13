@@ -71,7 +71,17 @@ return {
             }
         })
         local cmp = require('cmp')
+        local previous_cmp_enabled = cmp.get_config().enabled
         cmp.setup({
+            enabled = function()
+                local buffer_options = vim.bo
+                if buffer_options.buftype == "nofile" and buffer_options.bufhidden == "wipe"
+                    and not buffer_options.buflisted and buffer_options.filetype == ""
+                then
+                    return false
+                end
+                return previous_cmp_enabled()
+            end,
             snippet = { expand = function(args) require('luasnip').lsp_expand(args.body) end },
             mapping = cmp.mapping.preset.insert(require('luiz.remap').cmp_remaps()),
             sources = cmp.config.sources(
