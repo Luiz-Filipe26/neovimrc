@@ -5,7 +5,7 @@ local formatter = require("luiz.property_composer.app.input_buffer_formatter")
 local utils = require("luiz.property_composer.support.utils")
 
 local WINDOW_WIDTH = 46
-local WINDOW_HEIGHT = 2
+local MIN_WINDOW_HEIGHT = 1
 local DEFAULT_DECIMAL_PRECISION = 6
 local SLIDER_STOPS = 20
 
@@ -36,7 +36,7 @@ M = {
             assert(request.precision >= 0, "Slider precision must be nonnegative")
         end
         assert(not (request.min and request.max and request.min > request.max), "Slider minimum exceeds maximum")
-        local surface = editor_window.open(request.title, WINDOW_WIDTH, WINDOW_HEIGHT, request.on_finish)
+        local surface = editor_window.open(request.title, WINDOW_WIDTH, MIN_WINDOW_HEIGHT, request.on_finish)
         active_window = surface
         local initial = request.current_value
         local draft = {
@@ -74,19 +74,44 @@ P = {
     end,
 
     render = function(surface, draft, request)
-        local line = formatter.format_value(draft.value)
-        if not draft.has_current_value then
-            line = line .. " · No valid current value"
+        local lines = { P.format_value_line(draft.value, request.step) }
+        local range = P.format_range(draft.value, request)
+        if range then
+            table.insert(lines, 1, range)
         end
-        local range = "Step " .. formatter.format_value(request.step)
+        if not draft.has_current_value then
+            lines[#lines + 1] = "No valid current value"
+        end
+        if surface.height ~= #lines then
+            editor_window.resize(surface, #lines)
+        end
+        nvim_editor.replace_buffer_lines(surface.buffer, lines)
+    end,
+
+    format_value_line = function(value, step)
+        local decrease_keys, increase_keys = keymaps.get_slider_step_display_keys()
+        local step_text = formatter.format_value(step)
+        local value_text = formatter.format_value(value)
+        local decrease_hint = #decrease_keys > 0 and (table.concat(decrease_keys, "/") .. " ◀ -" .. step_text .. " ") or ""
+        local value_column = math.floor((WINDOW_WIDTH - vim.fn.strdisplaywidth(value_text)) / 2)
+        local line = utils.pad_right(decrease_hint, value_column) .. value_text
+        if #increase_keys == 0 then
+            return line
+        end
+        local increase_hint = "+" .. step_text .. " ▶ " .. table.concat(increase_keys, "/")
+        local increase_column = WINDOW_WIDTH - vim.fn.strdisplaywidth(increase_hint)
+        return utils.pad_right(line .. " ", increase_column) .. increase_hint
+    end,
+
+    format_range = function(value, request)
         if request.min and request.max and request.min < request.max then
-            local marker = math.floor((draft.value - request.min) / (request.max - request.min) * SLIDER_STOPS + 0.5)
+            local span = request.max - request.min
+            local marker = math.floor((value - request.min) / span * SLIDER_STOPS + 0.5)
             if marker == marker then
-                range = ("%s %s●%s %s"):format(formatter.format_value(request.min),
+                return ("%s %s●%s %s"):format(formatter.format_value(request.min),
                     string.rep("─", marker), string.rep("─", SLIDER_STOPS - marker), formatter.format_value(request.max))
             end
         end
-        nvim_editor.replace_buffer_lines(surface.buffer, { range, line })
     end,
 }
 

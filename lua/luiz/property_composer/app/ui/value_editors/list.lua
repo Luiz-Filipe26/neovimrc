@@ -13,6 +13,13 @@ local utils = require("luiz.property_composer.support.utils")
 local WINDOW_WIDTH = 66
 local MIN_WINDOW_HEIGHT = 4
 local MAX_WINDOW_HEIGHT = 10
+local LEGEND_ACTIONS = {
+    { "add_item", "Add" },
+    { "edit_item", "Edit" },
+    { "remove_item", "Remove" },
+    { "move_item_up", "Move up" },
+    { "move_item_down", "Move down" },
+}
 
 ---@class PropertyListEditorRequest
 ---@field title string
@@ -40,9 +47,14 @@ M = {
         local items = vim.list_slice(request.current_values or {})
         local title = request.current_values == nil and request.title .. " · No valid current value" or request.title
         local height = math.min(MAX_WINDOW_HEIGHT, math.max(MIN_WINDOW_HEIGHT, #items))
-        local surface = editor_window.open(title, WINDOW_WIDTH, height, function(value)
+        local legend = P.format_legend()
+        local width = math.max(WINDOW_WIDTH, vim.fn.strdisplaywidth(legend))
+        local surface = editor_window.open(title, width, height, function(value)
             P.finish_list(request, value)
         end)
+        if legend ~= "" then
+            vim.api.nvim_win_set_config(surface.window, { footer = { { legend, "Comment" } } })
+        end
         local list = { surface = surface, request = request, items = items }
         active_list = list
         P.render(list, 1)
@@ -69,6 +81,19 @@ M = {
 
 ---@class PropertyListEditorPrivate
 P = {
+    ---@return string
+    format_legend = function()
+        local keys_by_action = keymaps.get_list_editor_display_keys()
+        local shortcuts = {}
+        for _, action in ipairs(LEGEND_ACTIONS) do
+            local keys = keys_by_action[action[1]]
+            if #keys > 0 then
+                shortcuts[#shortcuts + 1] = table.concat(keys, "/") .. " " .. action[2]
+            end
+        end
+        return #shortcuts > 0 and (" " .. table.concat(shortcuts, "   ") .. " ") or ""
+    end,
+
     finish_list = function(request, value)
         local list = active_list
         active_list = nil

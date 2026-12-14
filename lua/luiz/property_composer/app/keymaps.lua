@@ -63,6 +63,26 @@ M = {
         return P.format_keymap_for_display(active_keymaps.contextual_selector.focus_next_item)
     end,
 
+    ---@return string[] decrease
+    ---@return string[] increase
+    get_slider_step_display_keys = function()
+        local slider = active_keymaps.slider
+        return P.format_keymap_for_display(slider.decrease_value),
+            P.format_keymap_for_display(slider.increase_value)
+    end,
+
+    ---@return table<string, string[]>
+    get_list_editor_display_keys = function()
+        local keys = active_keymaps.list_editor
+        return {
+            add_item = P.format_keymap_for_display(keys.add_item),
+            edit_item = P.format_keymap_for_display(keys.edit_item),
+            remove_item = P.format_keymap_for_display(keys.remove_item),
+            move_item_up = P.format_keymap_for_display(keys.move_item_up),
+            move_item_down = P.format_keymap_for_display(keys.move_item_down),
+        }
+    end,
+
     ---Return the configured shortcuts in the order shown by application help.
     ---@return PropertyComposerHelpShortcut[]
     get_help_shortcuts = function()
