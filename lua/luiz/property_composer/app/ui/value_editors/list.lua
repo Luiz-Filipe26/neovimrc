@@ -12,7 +12,7 @@ local utils = require("luiz.property_composer.support.utils")
 ---@class PropertyListEditorRequest
 ---@field title string
 ---@field current_values? PropertyComposer.Scalar[]
----@field item_type PropertyComposer.ScalarType|"color"
+---@field item_type PropertyComposer.ScalarType
 ---@field item_editor PropertyComposer.ListItemEditor
 ---@field environment PropertyComposer.Environment
 ---@field item_color? {format: PropertyComposer.ColorFormat, alpha: boolean?}

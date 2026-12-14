@@ -8,7 +8,7 @@ local path_completion = require("luiz.property_composer.app.ui.completion.path_c
 
 ---@class PropertyTextEditorRequest
 ---@field title string
----@field scalar_type PropertyComposer.ScalarType|"color"
+---@field scalar_type PropertyComposer.ScalarType
 ---@field current_value? PropertyComposer.Scalar
 ---@field placeholder? string
 ---@field path? PropertyComposer.PathEditor

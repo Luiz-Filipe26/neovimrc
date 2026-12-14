@@ -123,8 +123,8 @@ P = {
         end
 
         local kind = property.type
-        ---@cast kind PropertyComposer.ScalarType
-        local issue = P.validate_scalar_type(kind, value)
+        ---@cast kind PropertyComposer.BasicScalarType
+        local issue = P.validate_basic_scalar_type(kind, value)
         if issue then
             return issue
         end
@@ -178,8 +178,8 @@ P = {
                 item_issue = P.validate_color(item, property.format, property.alpha)
             else
                 local item_type = property.item_type
-                ---@cast item_type PropertyComposer.ScalarType
-                item_issue = P.validate_scalar_type(item_type, item)
+                ---@cast item_type PropertyComposer.BasicScalarType
+                item_issue = P.validate_basic_scalar_type(item_type, item)
             end
             if item_issue then
                 return ("Item %d: %s"):format(index, item_issue)
@@ -200,10 +200,10 @@ P = {
         end
     end,
 
-    ---@param kind PropertyComposer.ScalarType
+    ---@param kind PropertyComposer.BasicScalarType
     ---@param value PropertyComposer.Value
     ---@return string?
-    validate_scalar_type = function(kind, value)
+    validate_basic_scalar_type = function(kind, value)
         if kind == "integer" then
             if type(value) ~= "number" or value % 1 ~= 0 then
                 return "Expected integer"

@@ -35,11 +35,14 @@
 
 ---@alias PropertyComposer.Scalar string|number|boolean
 
----@alias PropertyComposer.ScalarType
+---Scalar kinds whose base validation needs only the Lua type or an integer check.
+---@alias PropertyComposer.BasicScalarType
 ---| "string"
 ---| "number"
 ---| "integer"
 ---| "boolean"
+
+---@alias PropertyComposer.ScalarType PropertyComposer.BasicScalarType|"color"
 
 ---@alias PropertyComposer.Value
 ---| PropertyComposer.Scalar
