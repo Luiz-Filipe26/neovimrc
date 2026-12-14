@@ -36,7 +36,8 @@ local M = {
     move = function(surface, count, amount)
         if count > 0 then
             local row = nvim_editor.get_cursor_row(surface.window)
-            nvim_editor.move_cursor_to_line_start(surface.window, math.max(1, math.min(count, row + amount)))
+            local next_row = (row - 1 + amount) % count + 1
+            nvim_editor.move_cursor_to_line_start(surface.window, next_row)
         end
     end,
 }

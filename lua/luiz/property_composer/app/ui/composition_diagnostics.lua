@@ -18,6 +18,8 @@ local DISPLAY_OPTIONS = {
 ---@field environment PropertyComposer.Environment
 ---@field attempted_confirmation boolean
 ---@field active boolean
+---@field presentation_suspended boolean
+---@field request_refresh fun()
 ---@field missing_line_count integer
 
 ---@class CompositionDiagnosticResult
@@ -41,11 +43,31 @@ M = {
             environment = environment,
             attempted_confirmation = false,
             active = true,
+            presentation_suspended = false,
             missing_line_count = 0,
         }
+        session.request_refresh = utils.coalesce_scheduled(function()
+            P.refresh(session)
+        end)
         P.observe_document(session)
         P.refresh(session, P.validate_document(session))
         return session
+    end,
+
+    ---Hide the document diagnostics or refresh them after the current focus and mode transition.
+    ---@param session CompositionDiagnosticSession
+    ---@param suspended boolean
+    set_presentation_suspended = function(session, suspended)
+        if not session.active then
+            return
+        end
+
+        session.presentation_suspended = suspended
+        if suspended then
+            P.hide(session)
+        else
+            session.request_refresh()
+        end
     end,
 
     ---Validate immediately, including missing required properties from now on.
@@ -71,9 +93,7 @@ P = {
     observe_document = function(session)
         local buffer = session.buffer
         local group = vim.api.nvim_create_augroup("PropertyComposerDiagnostics" .. buffer, { clear = true })
-        local request_refresh = utils.coalesce_scheduled(function()
-            P.refresh(session)
-        end)
+        local request_refresh = session.request_refresh
         vim.api.nvim_create_autocmd("ModeChanged", {
             group = group,
             buffer = buffer,
@@ -133,7 +153,7 @@ P = {
         if not session.active then
             return
         end
-        if P.is_editing_document(session) then
+        if session.presentation_suspended or P.is_editing_document(session) then
             P.hide(session)
         else
             P.show(session, result or P.validate_document(session))

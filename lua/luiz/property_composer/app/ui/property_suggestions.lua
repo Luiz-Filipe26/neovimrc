@@ -315,7 +315,7 @@ P = {
     move_selection = function(popup, offset)
         if #popup.candidates > 0 then
             local row = nvim_editor.get_cursor_row(popup.window)
-            local next_row = math.max(1, math.min(row + offset, #popup.candidates))
+            local next_row = (row - 1 + offset) % #popup.candidates + 1
             nvim_editor.move_cursor_to_line_start(popup.window, next_row)
         end
     end,

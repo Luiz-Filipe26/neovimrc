@@ -59,7 +59,13 @@ M = {
     ---@param request PropertyComposerInputOpenRequest
     open = function(request)
         assert(not active_surface, "The Property Composer input is already open")
-        active_surface = P.open_input_surface(request)
+        local surface = P.open_input_surface(request)
+        active_surface = surface
+        if not nvim_editor.is_in_insert_mode() then
+            vim.cmd.startinsert()
+        elseif request.auto_suggestion then
+            P.request_automatic_suggestions(surface)
+        end
     end,
 
     ---Apply the layout to the currently open document window.
@@ -197,30 +203,37 @@ P = {
         vim.api.nvim_create_autocmd({ "InsertEnter", "CursorMovedI", "CursorMoved" }, {
             buffer = surface.buffer,
             callback = function(event)
-                local row = nvim_editor.get_cursor_row(surface.window)
-                if row == surface.auto_suggestion_row then
-                    return
-                end
                 if event.event == "CursorMoved" then
-                    surface.auto_suggestion_row = nil
-                    return
-                end
-                surface.auto_suggestion_row = row
-                if not utils.is_blank_line(nvim_editor.get_buffer_line(surface.buffer, row)) then
-                    return
-                end
-
-                -- Wait for InsertEnter to finish before transferring focus to the popup.
-                vim.schedule(function()
-                    if active_surface == surface
-                        and nvim_editor.is_editing_line(surface.window, row)
-                        and utils.is_blank_line(nvim_editor.get_buffer_line(surface.buffer, row))
-                    then
-                        P.open_property_suggestions(surface, "automatic")
+                    if nvim_editor.get_cursor_row(surface.window) ~= surface.auto_suggestion_row then
+                        surface.auto_suggestion_row = nil
                     end
-                end)
+                else
+                    P.request_automatic_suggestions(surface)
+                end
             end,
         })
+    end,
+
+    ---@param surface PropertyComposerInputSurface
+    request_automatic_suggestions = function(surface)
+        local row = nvim_editor.get_cursor_row(surface.window)
+        if row == surface.auto_suggestion_row then
+            return
+        end
+        surface.auto_suggestion_row = row
+        if not utils.is_blank_line(nvim_editor.get_buffer_line(surface.buffer, row)) then
+            return
+        end
+
+        -- Let the entry into Insert or the document finish before opening the popup.
+        vim.schedule(function()
+            if active_surface == surface
+                and nvim_editor.is_editing_line(surface.window, row)
+                and utils.is_blank_line(nvim_editor.get_buffer_line(surface.buffer, row))
+            then
+                P.open_property_suggestions(surface, "automatic")
+            end
+        end)
     end,
 
     ---@param surface PropertyComposerInputSurface
@@ -430,7 +443,7 @@ P = {
         end
 
         local _, values = input_buffer_parser.parse_document(nvim_editor.get_buffer_text(surface.buffer))
-        return property_value_editor.open({
+        local opened = property_value_editor.open({
             property = property,
             current_value = current_value,
             context = { document_property_values = values, environment = surface.request.environment },
@@ -438,6 +451,7 @@ P = {
                 local function resume_document()
                     if active_surface == surface then
                         P.finish_editing_value(surface, editing_context, property_id, value)
+                        composition_diagnostics.set_presentation_suspended(surface.diagnostics, false)
                     end
                 end
                 -- A text editor's stopinsert takes effect after its keymap returns.
@@ -448,6 +462,10 @@ P = {
                 end
             end,
         })
+        if opened then
+            composition_diagnostics.set_presentation_suspended(surface.diagnostics, true)
+        end
+        return opened
     end,
 
     ---@param surface PropertyComposerInputSurface
