@@ -4,6 +4,7 @@ local utils = require("luiz.property_composer.support.utils")
 
 local TITLE = " Property Composer · Help "
 local ZINDEX = 150
+local EXTRA_WIDTH = 2
 
 ---@class PropertyComposerHelpPopup
 ---@field buffer integer
@@ -115,7 +116,7 @@ P = {
     ---@return vim.api.keyset.win_config?
     centered_window_config = function(lines)
         local config = nvim_editor.fit_centered_window({
-            width = nvim_editor.get_max_display_width(lines) + 2,
+            width = nvim_editor.get_max_display_width(lines) + EXTRA_WIDTH,
             height = #lines,
         })
         if config then

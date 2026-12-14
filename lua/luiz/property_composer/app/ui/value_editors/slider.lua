@@ -2,6 +2,12 @@ local editor_window = require("luiz.property_composer.app.ui.value_editors.suppo
 local keymaps = require("luiz.property_composer.app.keymaps")
 local nvim_editor = require("luiz.property_composer.support.nvim_editor")
 local formatter = require("luiz.property_composer.app.input_buffer_formatter")
+local utils = require("luiz.property_composer.support.utils")
+
+local WINDOW_WIDTH = 46
+local WINDOW_HEIGHT = 2
+local DEFAULT_DECIMAL_PRECISION = 6
+local SLIDER_STOPS = 20
 
 ---@class PropertySliderRequest
 ---@field title string
@@ -30,12 +36,12 @@ M = {
             assert(request.precision >= 0, "Slider precision must be nonnegative")
         end
         assert(not (request.min and request.max and request.min > request.max), "Slider minimum exceeds maximum")
-        local surface = editor_window.open(request.title, 46, 2, request.on_finish)
+        local surface = editor_window.open(request.title, WINDOW_WIDTH, WINDOW_HEIGHT, request.on_finish)
         active_window = surface
         local initial = request.current_value
         local draft = {
-            value = P.clamp(initial or request.min or 0, request.min, request.max),
-            has_current_value = initial ~= nil and P.clamp(initial, request.min, request.max) == initial,
+            value = utils.clamp(initial or request.min or 0, request.min, request.max),
+            has_current_value = initial ~= nil and utils.clamp(initial, request.min, request.max) == initial,
         }
         P.render(surface, draft, request)
         keymaps.attach_value_control(surface.buffer, "n", {
@@ -54,20 +60,14 @@ M = {
 
 ---@class PropertySliderPrivate
 P = {
-    clamp = function(value, min, max)
-        if min then value = math.max(min, value) end
-        if max then value = math.min(max, value) end
-        return value
-    end,
-
     step = function(surface, request, draft, steps)
         local next_value = draft.value + steps * request.step
         if math.abs(next_value) < math.huge then
             if not request.integer then
-                local decimal_format = "%." .. (request.precision or 6) .. "f"
+                local decimal_format = "%." .. (request.precision or DEFAULT_DECIMAL_PRECISION) .. "f"
                 next_value = tonumber(vim.fn.printf(decimal_format, next_value))
             end
-            draft.value = P.clamp(next_value, request.min, request.max)
+            draft.value = utils.clamp(next_value, request.min, request.max)
             draft.has_current_value = true
             P.render(surface, draft, request)
         end
@@ -80,11 +80,10 @@ P = {
         end
         local range = "Step " .. formatter.format_value(request.step)
         if request.min and request.max and request.min < request.max then
-            local stops = 20
-            local marker = math.floor((draft.value - request.min) / (request.max - request.min) * stops + 0.5)
+            local marker = math.floor((draft.value - request.min) / (request.max - request.min) * SLIDER_STOPS + 0.5)
             if marker == marker then
                 range = ("%s %s●%s %s"):format(formatter.format_value(request.min),
-                    string.rep("─", marker), string.rep("─", stops - marker), formatter.format_value(request.max))
+                    string.rep("─", marker), string.rep("─", SLIDER_STOPS - marker), formatter.format_value(request.max))
             end
         end
         nvim_editor.replace_buffer_lines(surface.buffer, { range, line })

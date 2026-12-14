@@ -1,6 +1,8 @@
 local nvim_editor = require("luiz.property_composer.support.nvim_editor")
 local utils = require("luiz.property_composer.support.utils")
 
+local MIN_ZINDEX = 60
+
 ---@class PropertyValueWindow
 ---@field buffer integer
 ---@field window integer
@@ -23,7 +25,7 @@ M = {
         local anchor = nvim_editor.get_cursor_position(vim.api.nvim_get_current_win())
         local config = assert(P.fit_window(anchor, width, height), "The editor is too small to show the value editor")
         local parent_zindex = vim.api.nvim_win_get_config(anchor.window).zindex or 0
-        config.zindex = math.max(60, parent_zindex + 1)
+        config.zindex = math.max(MIN_ZINDEX, parent_zindex + 1)
         local buffer = nvim_editor.create_display_buffer()
         local ok, window = pcall(nvim_editor.open_window, buffer, true, config, {
             title = " " .. utils.to_single_line(title) .. " ",

@@ -6,6 +6,9 @@ local nvim_editor = require("luiz.property_composer.support.nvim_editor")
 local parser = require("luiz.property_composer.app.input_buffer_parser")
 local path_completion = require("luiz.property_composer.app.ui.completion.path_completion")
 
+local WINDOW_WIDTH = 64
+local WINDOW_HEIGHT = 1
+
 ---@class PropertyTextEditorRequest
 ---@field title string
 ---@field scalar_type PropertyComposer.ScalarType
@@ -24,7 +27,7 @@ local placeholder_marks = nvim_editor.create_namespace_ctx()
 M = {
     ---@param request PropertyTextEditorRequest
     open = function(request)
-        local surface = editor_window.open(request.title, 64, 1, request.on_finish)
+        local surface = editor_window.open(request.title, WINDOW_WIDTH, WINDOW_HEIGHT, request.on_finish)
         active_window = surface
         local initial = P.initial_text(request.current_value)
         nvim_editor.initialize_editable_buffer(surface.buffer, initial)
@@ -153,7 +156,7 @@ P = {
         if text:find("\n", 1, true) then
             return nil, "Expected a single value"
         end
-        local _, value, issue = parser.parse_line("value = " .. text)
+        local value, issue = parser.parse_value(text)
         local lua_type = kind == "integer" and "number" or kind
         if issue or type(value) ~= lua_type or (kind == "integer" and value % 1 ~= 0) then
             return nil, "Expected " .. kind

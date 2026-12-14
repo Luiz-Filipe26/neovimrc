@@ -15,6 +15,17 @@ local M
 
 ---@class PropertyComposerUtils
 M = {
+    ---Limit a number to the supplied bounds. An omitted bound has no effect.
+    ---@param value number
+    ---@param min? number
+    ---@param max? number
+    ---@return number
+    clamp = function(value, min, max)
+        if min then value = math.max(min, value) end
+        if max then value = math.min(max, value) end
+        return value
+    end,
+
     ---Generate a random 128-bit identifier as 32 hexadecimal digits.
     ---@return string
     generate_random_id = function()

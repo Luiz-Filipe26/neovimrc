@@ -2,7 +2,9 @@ local editor_window = require("luiz.property_composer.app.ui.value_editors.suppo
 local keymaps = require("luiz.property_composer.app.keymaps")
 local nvim_editor = require("luiz.property_composer.support.nvim_editor")
 
+local WINDOW_WIDTH = 36
 local CHANNELS = { "R", "G", "B", "A" }
+local PREVIEW_INDENT = "  "
 local samples = nvim_editor.create_namespace_ctx()
 local SAMPLE_HIGHLIGHT = "PropertyComposerColorSample"
 local CHANNEL_HIGHLIGHTS = { "PropertyComposerRed", "PropertyComposerGreen", "PropertyComposerBlue" }
@@ -25,7 +27,7 @@ M = {
     open = function(request)
         local count = request.alpha and 4 or 3
         local channels, has_current_value = P.read_channels(request.current_value, count)
-        local surface = editor_window.open(request.title, 36, count + 1, request.on_finish)
+        local surface = editor_window.open(request.title, WINDOW_WIDTH, count + 1, request.on_finish)
         active_window = surface
         local draft = { channels = channels, has_current_value = has_current_value }
         P.render(surface, draft, 1)
@@ -94,7 +96,7 @@ P = {
             end
         end
         local color = P.to_hex(draft.channels)
-        lines[#lines + 1] = "  " .. COLOR_SQUARE .. "  " .. color
+        lines[#lines + 1] = PREVIEW_INDENT .. COLOR_SQUARE .. "  " .. color
             .. (draft.has_current_value and "" or " · No valid current value")
         editor_window.render_selection(surface, lines, focused_row)
         samples:clear_buffer(surface.buffer)
@@ -103,7 +105,7 @@ P = {
             isolated_channel[index] = draft.channels[index]
             P.highlight_sample(surface.buffer, index, #lines[index] - #COLOR_SQUARE, highlight, P.to_hex(isolated_channel))
         end
-        P.highlight_sample(surface.buffer, #lines, 2, SAMPLE_HIGHLIGHT, P.preview_color(draft.channels))
+        P.highlight_sample(surface.buffer, #lines, #PREVIEW_INDENT, SAMPLE_HIGHLIGHT, P.preview_color(draft.channels))
     end,
 
     highlight_sample = function(buffer, row, column, highlight, color)

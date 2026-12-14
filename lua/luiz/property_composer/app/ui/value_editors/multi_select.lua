@@ -3,6 +3,8 @@ local editor_window = require("luiz.property_composer.app.ui.value_editors.suppo
 local keymaps = require("luiz.property_composer.app.keymaps")
 local nvim_editor = require("luiz.property_composer.support.nvim_editor")
 
+local WINDOW_WIDTH = 62
+
 ---@class PropertyMultiSelectRequest
 ---@field title string
 ---@field options PropertyComposer.Option[]
@@ -19,7 +21,7 @@ M = {
     open = function(request)
         local choices = P.build_choices(request.options, request.current_values or {})
         local title = request.current_values == nil and request.title .. " · No valid current value" or request.title
-        local surface = editor_window.open(title, 62, math.max(1, #choices), request.on_finish)
+        local surface = editor_window.open(title, WINDOW_WIDTH, math.max(1, #choices), request.on_finish)
         active_window = surface
         P.render(surface, choices, #choices > 0 and 1 or nil)
         keymaps.attach_value_control(surface.buffer, "n", {

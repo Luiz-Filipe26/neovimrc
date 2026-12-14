@@ -9,6 +9,10 @@ local text = require("luiz.property_composer.app.ui.value_editors.text")
 local toggle = require("luiz.property_composer.app.ui.value_editors.toggle")
 local utils = require("luiz.property_composer.support.utils")
 
+local WINDOW_WIDTH = 66
+local MIN_WINDOW_HEIGHT = 4
+local MAX_WINDOW_HEIGHT = 10
+
 ---@class PropertyListEditorRequest
 ---@field title string
 ---@field current_values? PropertyComposer.Scalar[]
@@ -34,7 +38,8 @@ M = {
     open = function(request)
         local items = vim.list_slice(request.current_values or {})
         local title = request.current_values == nil and request.title .. " · No valid current value" or request.title
-        local surface = editor_window.open(title, 66, math.min(10, math.max(4, #items)), function(value)
+        local height = math.min(MAX_WINDOW_HEIGHT, math.max(MIN_WINDOW_HEIGHT, #items))
+        local surface = editor_window.open(title, WINDOW_WIDTH, height, function(value)
             P.finish_list(request, value)
         end)
         local list = { surface = surface, request = request, items = items }

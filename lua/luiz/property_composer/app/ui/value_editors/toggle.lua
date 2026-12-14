@@ -2,6 +2,9 @@ local editor_window = require("luiz.property_composer.app.ui.value_editors.suppo
 local keymaps = require("luiz.property_composer.app.keymaps")
 local nvim_editor = require("luiz.property_composer.support.nvim_editor")
 
+local WINDOW_WIDTH = 34
+local WINDOW_HEIGHT = 1
+
 ---@class PropertyToggleRequest
 ---@field title string
 ---@field current_value? boolean
@@ -15,7 +18,7 @@ local M, P
 M = {
     ---@param request PropertyToggleRequest
     open = function(request)
-        local surface = editor_window.open(request.title, 34, 1, request.on_finish)
+        local surface = editor_window.open(request.title, WINDOW_WIDTH, WINDOW_HEIGHT, request.on_finish)
         active_window = surface
         local draft = { value = request.current_value == true, has_current_value = request.current_value ~= nil }
         P.render(surface, draft)

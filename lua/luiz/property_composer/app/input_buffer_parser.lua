@@ -67,20 +67,30 @@ M = {
         end
 
         local value_text = line_text:sub(assignment_position + 1)
-        local value_start = value_text:find(NON_WHITESPACE_PATTERN)
-        if not value_start then
-            return property_id, nil, { message = "Expected a property value", value_text = value_text }
-        end
-
-        local value, next_position, issue = P.read_property_value(value_text, value_start)
-        if next_position and value_text:find(NON_WHITESPACE_PATTERN, next_position) then
-            issue = "Unexpected text after the property value"
-        end
+        local value, issue = M.parse_value(value_text)
         if issue then
             return property_id, nil, { message = issue, value_text = value_text }
         end
 
         return property_id, value, nil
+    end,
+
+    ---Parse a complete value literal, allowing surrounding whitespace.
+    ---@param value_text string
+    ---@return PropertyComposer.Value? value
+    ---@return string? issue
+    parse_value = function(value_text)
+        local value_start = value_text:find(NON_WHITESPACE_PATTERN)
+        if not value_start then
+            return nil, "Expected a property value"
+        end
+
+        local value, next_position, issue = P.read_property_value(value_text, value_start)
+        if next_position and value_text:find(NON_WHITESPACE_PATTERN, next_position) then
+            return nil, "Unexpected text after the property value"
+        end
+
+        return value, issue
     end,
 
     ---Read the part of an editable value that precedes the cursor.
