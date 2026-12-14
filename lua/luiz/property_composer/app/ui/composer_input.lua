@@ -269,6 +269,9 @@ P = {
             show_message = function(message)
                 P.show_temporary_message(surface, anchor.row, message)
             end,
+            clear_message = function()
+                P.clear_temporary_message(surface)
+            end,
         })
     end,
 
@@ -276,25 +279,27 @@ P = {
     ---@param row integer
     ---@param message string
     show_temporary_message = function(surface, row, message)
-        local previous_mark_id = surface.toast_mark_id
+        P.clear_temporary_message(surface)
         local mark_id = toast_marks:set_virtual_lines(surface.buffer, {
             row = row,
             above = vim.fn.winline() >= vim.api.nvim_win_get_height(surface.window),
             lines = { { { "  " .. message, "Comment" } } },
         })
         surface.toast_mark_id = mark_id
-        if previous_mark_id then
-            vim.api.nvim_buf_del_extmark(surface.buffer, toast_marks.id, previous_mark_id)
-        end
         vim.defer_fn(function()
-            if surface.toast_mark_id ~= mark_id then
-                return
-            end
-            surface.toast_mark_id = nil
-            if vim.api.nvim_buf_is_valid(surface.buffer) then
-                vim.api.nvim_buf_del_extmark(surface.buffer, toast_marks.id, mark_id)
+            if surface.toast_mark_id == mark_id then
+                P.clear_temporary_message(surface)
             end
         end, TOAST_DURATION_MS)
+    end,
+
+    ---@param surface PropertyComposerInputSurface
+    clear_temporary_message = function(surface)
+        local mark_id = surface.toast_mark_id
+        surface.toast_mark_id = nil
+        if mark_id and vim.api.nvim_buf_is_valid(surface.buffer) then
+            vim.api.nvim_buf_del_extmark(surface.buffer, toast_marks.id, mark_id)
+        end
     end,
 
     ---@param surface PropertyComposerInputSurface

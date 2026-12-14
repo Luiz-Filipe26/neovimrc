@@ -16,6 +16,7 @@ local utils = require("luiz.property_composer.support.utils")
 ---@field on_select fun(property_id: PropertyComposer.ElementId)
 ---@field on_select_collection? fun(): PropertyComposer.CollectionId? Select a collection by hint, or return nil.
 ---@field show_message fun(message: string) Present a temporary message in the document.
+---@field clear_message fun() Remove the temporary message, if present.
 
 ---@class PropertySuggestionsSearch: PropertySuggestionsOpenRequest
 ---@field filter_text string
@@ -44,7 +45,7 @@ M = {
         M.close()
         local prefix = nvim_editor.get_cursor_line_prefix(request.anchor.window)
         local filter_text = input_buffer_parser.parse_line(prefix) or ""
-        P.present_search(P.read_search(request, filter_text), request.origin == "explicit")
+        P.present_search(P.read_search(request, filter_text))
     end,
 
     ---Dismiss the suggestions interaction and return to the editing surface.
@@ -121,14 +122,30 @@ P = {
     end,
 
     ---@param search PropertySuggestionsSearch
-    ---@param report_empty boolean
-    present_search = function(search, report_empty)
-        unmatched_search = nil
+    ---@param popup? PropertySuggestionsPopup
+    present_search = function(search, popup)
+        local was_unmatched = unmatched_search ~= nil
         local candidates = P.resolve_candidates(search)
         if #candidates > 0 then
-            P.open_candidates(search, candidates)
-        elseif report_empty then
-            P.wait_for_filter_change(search)
+            unmatched_search = nil
+            search.clear_message()
+            if popup then
+                P.update_popup_candidates(popup, search, candidates)
+            else
+                P.open_candidates(search, candidates)
+            end
+            return
+        end
+
+        if not popup and not was_unmatched and search.origin == "automatic" then
+            return
+        end
+        if popup then
+            P.close_popup(popup, popup.resume_insert)
+        end
+        unmatched_search = search
+        if not was_unmatched then
+            search.show_message("No matching properties")
         end
     end,
 
@@ -151,7 +168,7 @@ P = {
         collection_id = collection_id or search.collection_id
         if filter_text ~= search.filter_text or collection_id ~= search.collection_id then
             local request = vim.tbl_extend("force", search, { anchor = anchor, collection_id = collection_id })
-            P.present_search(P.read_search(request, filter_text), true)
+            P.present_search(P.read_search(request, filter_text))
         end
     end,
 
@@ -197,19 +214,6 @@ P = {
         active_popup = nil
         nvim_editor.close_window_and_discard_buffer(popup.window, popup.buffer)
         nvim_editor.restore_editing_focus(popup.anchor, resume_insert)
-    end,
-
-    ---Wait on the document for a change to the filter or collection.
-    ---@param search PropertySuggestionsSearch
-    wait_for_filter_change = function(search)
-        unmatched_search = search
-        if search.filter_text ~= "" then
-            search.show_message("No matching properties")
-        elseif search.origin == "automatic" then
-            search.show_message("No remaining properties in this collection")
-        else
-            search.show_message("No properties in this collection")
-        end
     end,
 
     ---@param popup PropertySuggestionsPopup
@@ -266,24 +270,18 @@ P = {
 
         local collection_id = select_by_hint()
         if collection_id and active_popup == popup and M.is_open() then
-            P.refresh_collection(popup, collection_id)
+            local request = vim.tbl_extend("force", popup.request, { collection_id = collection_id })
+            P.present_search(request, popup)
         end
     end,
 
     ---Refresh suggestions in place, keeping the original anchor.
     ---@param popup PropertySuggestionsPopup
-    ---@param collection_id PropertyComposer.CollectionId
-    refresh_collection = function(popup, collection_id)
-        local request = vim.tbl_extend("force", popup.request, { collection_id = collection_id })
+    ---@param request PropertySuggestionsSearch
+    ---@param candidates PropertyCatalogEntry[]
+    update_popup_candidates = function(popup, request, candidates)
         local row = nvim_editor.get_cursor_row(popup.window)
         local selected_candidate = popup.candidates[row]
-        local candidates = P.resolve_candidates(request)
-        if #candidates == 0 then
-            P.close_popup(popup, popup.resume_insert)
-            P.wait_for_filter_change(request)
-            return
-        end
-
         local lines = P.format_candidate_lines(candidates, request)
         local config = P.fit_popup_window(popup.anchor, lines)
         if not config then
