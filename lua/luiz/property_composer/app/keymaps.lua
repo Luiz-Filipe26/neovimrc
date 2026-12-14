@@ -97,7 +97,7 @@ M = {
         ---@type [PropertyComposer.Keymap, string][]
         local bindings = {
             { P.include_shifted_control_key(composer.confirm_composition, "s"), "Confirm composition" },
-            { composer.cancel_composition, "Cancel composition" },
+            { composer.cancel_composition, "Request cancellation of the composition (Normal mode)" },
             { input.request_contextual_assistance, "Show properties or edit the current value" },
             { P.include_shifted_control_key(active_keymaps.activate_collection_hint, "g"), "Choose a collection by hint" },
             { input.advance_to_next_line, "Continue on the next line" },
@@ -154,7 +154,7 @@ M = {
             { P.include_shifted_control_key(active_keymaps.activate_collection_hint, "g"), "Select a collection by hint", actions.select_collection },
         }
         P.attach(buffer, "i", bindings)
-        bindings[#bindings + 1] = { composer.cancel_composition, "Cancel composition", actions.cancel_composition }
+        bindings[#bindings + 1] = { composer.cancel_composition, "Request cancellation", actions.request_cancel_composition }
         P.attach(buffer, "n", bindings)
     end,
 

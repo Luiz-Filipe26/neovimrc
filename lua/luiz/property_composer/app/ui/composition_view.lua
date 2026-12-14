@@ -24,7 +24,7 @@ local COLLECTION_HEIGHT = 4
 ---@field environment PropertyComposer.Environment
 ---@field auto_suggestion? boolean
 ---@field on_confirm fun(values: PropertyComposer.Values)
----@field on_cancel fun()
+---@field cancel_composition fun() Cancel the session immediately.
 
 ---@class PropertyComposerView
 ---@field request PropertyComposerViewRequest
@@ -90,11 +90,11 @@ P = {
             environment = request.environment,
             auto_suggestion = request.auto_suggestion,
             on_confirm = request.on_confirm,
-            on_cancel = request.on_cancel,
+            cancel_composition = request.cancel_composition,
             on_unexpected_close = function()
                 if active_view == view then
                     M.close()
-                    request.on_cancel()
+                    request.cancel_composition()
                 end
             end,
         })

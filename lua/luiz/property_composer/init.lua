@@ -35,7 +35,7 @@ M = {
     close_property_composer = function()
         local session = active_session
         if session then
-            P.cancel(session)
+            P.cancel_session(session)
         end
     end,
 }
@@ -58,14 +58,14 @@ P = {
                     request.on_confirm(values)
                 end
             end,
-            on_cancel = function()
-                P.cancel(session)
+            cancel_composition = function()
+                P.cancel_session(session)
             end,
         })
     end,
 
     ---@param session PropertyComposerSession
-    cancel = function(session)
+    cancel_session = function(session)
         if P.close_session(session) and session.request.on_cancel then
             session.request.on_cancel()
         end

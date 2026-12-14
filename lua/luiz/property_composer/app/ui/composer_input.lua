@@ -19,7 +19,7 @@ local toast_marks = nvim_editor.create_namespace_ctx()
 ---@field environment PropertyComposer.Environment
 ---@field auto_suggestion? boolean
 ---@field on_confirm fun(values: PropertyComposer.Values) Receives only explicitly declared, validated values.
----@field on_cancel fun()
+---@field cancel_composition fun() Cancel the session immediately.
 ---@field on_unexpected_close? fun() Called after the input and its auxiliary windows have closed.
 
 ---@class PropertyComposerInputActions
@@ -27,7 +27,7 @@ local toast_marks = nvim_editor.create_namespace_ctx()
 ---@field advance_to_next_property fun()
 ---@field select_collection fun()
 ---@field confirm_composition fun()
----@field cancel_composition fun()
+---@field request_cancel_composition fun()
 ---@field open_application_help fun()
 
 ---@class PropertyComposerInputSurface
@@ -153,7 +153,7 @@ P = {
             confirm_composition = function()
                 P.confirm_document(surface)
             end,
-            cancel_composition = surface.request.on_cancel,
+            request_cancel_composition = function() P.request_cancel_composition(surface) end,
             open_application_help = function()
                 local interaction = nvim_editor.capture_editing_context(surface.window)
                 application_help.open(function()
@@ -165,9 +165,17 @@ P = {
         })
     end,
 
-    ---Route interactive write commands to confirmation in the document buffer.
+    ---Route supported interactive Ex commands before they write or close the document.
     ---@param surface PropertyComposerInputSurface
     attach_document_commands = function(surface)
+        local actions = {
+            w = P.confirm_document,
+            write = P.confirm_document,
+            wq = P.confirm_document,
+            q = P.request_cancel_composition,
+            quit = P.request_cancel_composition,
+            ["q!"] = function() surface.request.cancel_composition() end,
+        }
         vim.api.nvim_create_autocmd("CmdlineLeave", {
             buffer = surface.buffer,
             callback = function()
@@ -177,16 +185,16 @@ P = {
                     return
                 end
 
-                local command = vim.trim(vim.fn.getcmdline())
-                if command == "w" or command == "wq" then
-                    -- Update the live event and leave the typed command in history.
-                    vim.cmd("let v:event.abort = v:true")
-                    vim.schedule(function()
-                        if active_surface == surface then
-                            P.confirm_document(surface)
-                        end
-                    end)
+                local action = actions[vim.trim(vim.fn.getcmdline())]
+                if not action then
+                    return
                 end
+
+                -- Update the live event and leave the typed command in history.
+                vim.cmd("let v:event.abort = v:true")
+                vim.schedule(function()
+                    if active_surface == surface then action(surface) end
+                end)
             end,
         })
     end,
@@ -198,6 +206,16 @@ P = {
             surface.request.on_confirm(values)
         elseif nvim_editor.is_in_insert_mode() then
             vim.cmd.stopinsert()
+        end
+    end,
+
+    ---@param surface PropertyComposerInputSurface
+    request_cancel_composition = function(surface)
+        local text = nvim_editor.get_buffer_text(surface.buffer)
+        if text == surface.request.initial_text
+            or vim.fn.confirm("Discard unsaved changes?", "&Yes\n&No", 2) == 1
+        then
+            surface.request.cancel_composition()
         end
     end,
 

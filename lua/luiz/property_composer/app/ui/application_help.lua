@@ -105,8 +105,9 @@ P = {
             "  Browse collections to see which properties are available.",
             "  Choose a suggestion to insert or revisit a property and edit its value.",
             "  Confirm a value on the last declaration to continue on the next line.",
-            "  In the document, :w and :wq confirm the composition after validation.",
-            "  In the document, :q cancels the composition.",
+            "  In the document, :w, :write and :wq confirm the composition after validation.",
+            "  In the document, :q and :quit ask before discarding changes.",
+            "  Use :q! to cancel the composition immediately.",
             "",
         })
         return lines
