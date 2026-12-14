@@ -57,6 +57,12 @@ M = {
         return (vim.fn.keytrans(vim.keycode(key)):gsub("<([^<>]+)>", P.format_display_key_chord))
     end,
 
+    ---Return the display keys for opening suggestions in a text editor.
+    ---@return string[]
+    get_text_suggestions_display_keys = function()
+        return P.format_keymap_for_display(active_keymaps.contextual_selector.focus_next_item)
+    end,
+
     ---Return the configured shortcuts in the order shown by application help.
     ---@return PropertyComposerHelpShortcut[]
     get_help_shortcuts = function()
@@ -74,14 +80,15 @@ M = {
             { composer.cancel_composition, "Cancel composition" },
             { input.request_contextual_assistance, "Show properties or edit the current value" },
             { P.include_shifted_control_key(active_keymaps.activate_collection_hint, "g"), "Choose a collection by hint" },
-            { input.advance_to_next_line, "Accept inline candidate or continue on the next line" },
-            { selector.focus_next_item, "Next suggestion, choice, list item, channel, or inline candidate" },
-            { selector.focus_previous_item, "Previous suggestion, item, channel, or inline candidate" },
+            { input.advance_to_next_line, "Continue on the next line" },
+            { selector.focus_next_item, "Next suggestion, choice, list item, channel, or path candidate" },
+            { selector.focus_previous_item, "Previous suggestion, item, channel, or path candidate" },
             { selector.confirm_selection, "Select the focused property suggestion" },
             { selector.cancel_selection, "Dismiss property suggestions" },
             { selector.toggle_current_item, "Toggle a choice or Boolean value" },
+            { selector.focus_next_item, "Open suggested values in the text editor" },
             { editor.confirm_value, "Accept path completion or confirm the editor" },
-            { editor.cancel_editing, "Dismiss inline candidates or cancel value editing" },
+            { editor.cancel_editing, "Dismiss path candidates or cancel value editing" },
             { slider.decrease_value, "Decrease the slider value or color channel" },
             { slider.increase_value, "Increase the slider value or color channel" },
             { slider.decrease_value_coarsely, "Decrease the slider or color channel by ten steps" },
@@ -95,13 +102,10 @@ M = {
             { HELP_CLOSE_KEYS, "Close help" },
         }
         for _, binding in ipairs(bindings) do
-            local aliases = binding[1]
-            if type(aliases) == "string" then
-                aliases = { aliases }
-            end
-            if #aliases > 0 then
+            local keys = P.format_keymap_for_display(binding[1])
+            if #keys > 0 then
                 shortcuts[#shortcuts + 1] = {
-                    keys = vim.list.unique(vim.tbl_map(M.format_key_for_display, aliases)),
+                    keys = keys,
                     description = binding[2],
                 }
             end
@@ -129,17 +133,7 @@ M = {
             { input.advance_to_next_line, "Continue on the next line", actions.advance_to_next_property },
             { P.include_shifted_control_key(active_keymaps.activate_collection_hint, "g"), "Select a collection by hint", actions.select_collection },
         }
-        local selector = active_keymaps.contextual_selector
-        local insert_bindings = vim.list_extend(vim.list_slice(bindings), {
-            { selector.focus_next_item, "Next value candidate", actions.next_value_candidate, pass_through_when_unhandled = true },
-            { selector.focus_previous_item, "Previous value candidate", actions.previous_value_candidate, pass_through_when_unhandled = true },
-        })
-        if actions.dismiss_value_candidates then
-            insert_bindings[#insert_bindings + 1] = {
-                active_keymaps.value_editor.cancel_editing, "Dismiss value candidates or leave Insert mode", actions.dismiss_value_candidates,
-            }
-        end
-        P.attach(buffer, "i", insert_bindings)
+        P.attach(buffer, "i", bindings)
         bindings[#bindings + 1] = { composer.cancel_composition, "Cancel composition", actions.cancel_composition }
         P.attach(buffer, "n", bindings)
     end,
@@ -165,6 +159,9 @@ M = {
             { editor.confirm_value, "Confirm value", actions.confirm },
             { editor.cancel_editing, "Cancel editing", actions.cancel },
         }
+        if actions.open_suggestions then
+            bindings[#bindings + 1] = { selector.focus_next_item, "Open suggested values", actions.open_suggestions }
+        end
         if actions.next_item then
             bindings[#bindings + 1] = {
                 selector.focus_next_item, "Next item", actions.next_item,
@@ -211,6 +208,13 @@ M = {
 
 ---@class PropertyComposerKeymapsPrivate
 P = {
+    ---@param keymap PropertyComposer.Keymap
+    ---@return string[]
+    format_keymap_for_display = function(keymap)
+        local aliases = type(keymap) == "string" and { keymap } or keymap
+        return vim.list.unique(vim.tbl_map(M.format_key_for_display, aliases))
+    end,
+
     ---Format one special key, preserving literal letter case.
     ---@param chord string Canonical Neovim key notation without angle brackets.
     ---@return string

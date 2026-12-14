@@ -21,18 +21,6 @@ M = {
         return P.format_property_value(value)
     end,
 
-    ---Escape editable contents for an existing quoted value.
-    ---@param text string
-    ---@param delimiter string
-    ---@return string
-    format_string_content = function(text, delimiter)
-        local content = text:gsub(STRING_ESCAPE_PATTERN, STRING_ESCAPES)
-        if delimiter == "'" then
-            return (content:gsub("'", "\\'"))
-        end
-        return content
-    end,
-
     ---Format a declaration. A nil value leaves the assignment incomplete.
     ---@param property_id PropertyComposer.ElementId
     ---@param value PropertyComposer.Value?
@@ -68,7 +56,7 @@ P = {
     ---@return string
     format_scalar_literal = function(value)
         if type(value) == "string" then
-            return '"' .. M.format_string_content(value, '\"') .. '"'
+            return '"' .. value:gsub(STRING_ESCAPE_PATTERN, STRING_ESCAPES) .. '"'
         end
         if type(value) == "boolean" then
             return tostring(value)

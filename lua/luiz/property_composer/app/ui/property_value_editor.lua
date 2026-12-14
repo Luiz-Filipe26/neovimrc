@@ -2,6 +2,7 @@ local property_catalog_resolver = require("luiz.property_composer.app.property_c
 local color_picker = require("luiz.property_composer.app.ui.value_editors.color_picker")
 local list = require("luiz.property_composer.app.ui.value_editors.list")
 local multi_select = require("luiz.property_composer.app.ui.value_editors.multi_select")
+local path = require("luiz.property_composer.app.ui.value_editors.path")
 local single_select = require("luiz.property_composer.app.ui.value_editors.single_select")
 local slider = require("luiz.property_composer.app.ui.value_editors.slider")
 local text = require("luiz.property_composer.app.ui.value_editors.text")
@@ -72,7 +73,14 @@ P = {
         local property = request.property
         local editor = property.editor
         local value = request.current_value
-        if editor and (editor.type == "text" or editor.type == "path")
+        if editor and editor.type == "path" then
+            return path, {
+                current_value = type(value) == "string" and value or nil,
+                cwd = request.context.environment.cwd,
+                kind = editor.kind,
+                allow_new = editor.allow_new,
+            }
+        elseif editor and editor.type == "text"
             or (not editor and property.type == "string")
         then
             local kind = property.type
@@ -81,8 +89,7 @@ P = {
                 scalar_type = kind,
                 current_value = type(value) == expected_type and value or nil,
                 placeholder = editor and editor.type == "text" and editor.placeholder or nil,
-                path = editor and editor.type == "path" and editor or nil,
-                environment = request.context.environment,
+                suggestions = P.resolve_suggestions(property.suggestions, request.context),
             }
         end
         if not editor then return end
@@ -128,6 +135,17 @@ P = {
                 current_values = type(value) == "table" and value or nil,
             }
         end
+    end,
+
+    ---@param suggestions PropertyComposer.Suggestions?
+    ---@param context PropertyComposer.Context
+    ---@return PropertyComposer.Scalar[]?
+    resolve_suggestions = function(suggestions, context)
+        if type(suggestions) == "function" then
+            local ok, values = pcall(suggestions, context)
+            return ok and values or {}
+        end
+        return suggestions
     end,
 }
 

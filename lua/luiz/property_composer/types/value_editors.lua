@@ -20,9 +20,7 @@
 -- Path editor
 -- ------------------------------------------------------------
 
----@alias PropertyComposer.PathKind
----| "file"
----| "directory"
+---@alias PropertyComposer.PathKind FilesystemPathKind
 
 ---Path completion in text, without a separate file browser.
 ---@class PropertyComposer.PathEditor

@@ -27,12 +27,6 @@ local ESCAPED_CHARACTERS = {
 ---@field value? PropertyComposer.Value Present for a valid declaration.
 ---@field error? PropertyInputLineError Present for an invalid declaration.
 
----@class PropertyInputValuePrefix
----@field property_id PropertyComposer.ElementId
----@field start_column integer Zero-based byte column of the editable text.
----@field text string Decoded string content, or the unquoted text typed so far.
----@field delimiter? string String delimiter when the cursor is inside a quoted value.
-
 local M, P
 
 ---@class PropertyInputBufferParser
@@ -91,25 +85,6 @@ M = {
         end
 
         return value, issue
-    end,
-
-    ---Read the part of an editable value that precedes the cursor.
-    ---@param line_prefix string
-    ---@return PropertyInputValuePrefix?
-    parse_value_prefix = function(line_prefix)
-        local assignment = M.get_value_assignment_column(line_prefix)
-        if not assignment then return end
-        local property_id = line_prefix:sub(1, assignment - 1):match(PROPERTY_NAME_PATTERN)
-        if not property_id then return end
-        local start = line_prefix:find(NON_WHITESPACE_PATTERN, assignment + 1) or #line_prefix + 1
-        local delimiter = line_prefix:sub(start, start)
-        if delimiter == '"' or delimiter == "'" then
-            local quoted = line_prefix:sub(start) .. delimiter
-            local decoded, last = P.read_quoted_string(quoted, 1, delimiter)
-            if decoded == nil or last ~= #quoted + 1 then return end
-            return { property_id = property_id, start_column = start, text = decoded, delimiter = delimiter }
-        end
-        return { property_id = property_id, start_column = start - 1, text = line_prefix:sub(start) }
     end,
 
     ---Return one result per nonblank line, preserving line numbers and continuing after errors.

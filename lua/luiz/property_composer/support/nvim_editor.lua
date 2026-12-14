@@ -72,6 +72,17 @@ M = {
         return table.concat(vim.api.nvim_buf_get_lines(buffer_id, 0, -1, true), "\n")
     end,
 
+    ---Read from the start of the buffer up to, but excluding, the given byte column.
+    ---@param buffer_id integer
+    ---@param row integer One-based buffer line.
+    ---@param column integer Zero-based byte column.
+    ---@return string
+    get_buffer_prefix = function(buffer_id, row, column)
+        local lines = vim.api.nvim_buf_get_lines(buffer_id, 0, row, true)
+        lines[row] = lines[row]:sub(1, column)
+        return table.concat(lines, "\n")
+    end,
+
     ---Read an existing buffer line by its one-based line number.
     ---@param buffer_id integer
     ---@param row integer
@@ -124,6 +135,15 @@ M = {
     start_insert_at = function(position)
         vim.api.nvim_win_set_cursor(position.window, { position.row, position.column })
         vim.cmd.startinsert({ bang = position.column >= #M.get_cursor_line(position.window) })
+    end,
+
+    ---Begin inserting at the end of the buffer in the focused window.
+    ---@param window integer
+    start_insert_at_end = function(window)
+        local buffer = vim.api.nvim_win_get_buf(window)
+        local row = vim.api.nvim_buf_line_count(buffer)
+        local line = M.get_buffer_line(buffer, row)
+        M.start_insert_at({ window = window, row = row, column = #line })
     end,
 
     ---Measure the widest line in screen cells, starting each line at column zero.
@@ -286,6 +306,18 @@ M = {
     ---@param text string
     replace_buffer_line = function(buffer_id, row, text)
         vim.api.nvim_buf_set_lines(buffer_id, row - 1, row, true, { text })
+    end,
+
+    ---Replace the prefix of the window's editable buffer and move the cursor to the end of the replacement.
+    ---@param window_id integer
+    ---@param row integer One-based buffer line.
+    ---@param column integer Exclusive zero-based byte column.
+    ---@param text string
+    replace_buffer_prefix = function(window_id, row, column, text)
+        local buffer_id = vim.api.nvim_win_get_buf(window_id)
+        local lines = vim.split(text, "\n", { plain = true })
+        vim.api.nvim_buf_set_text(buffer_id, 0, 0, row - 1, column, lines)
+        vim.api.nvim_win_set_cursor(window_id, { #lines, #lines[#lines] })
     end,
 
     ---Load initial text into an editable buffer as the baseline for undo.

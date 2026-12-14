@@ -3,10 +3,8 @@ local collection_panel = require("luiz.property_composer.app.ui.collection_panel
 local composition_diagnostics = require("luiz.property_composer.app.ui.composition_diagnostics")
 local input_buffer_formatter = require("luiz.property_composer.app.input_buffer_formatter")
 local input_buffer_parser = require("luiz.property_composer.app.input_buffer_parser")
-local inline_completion = require("luiz.property_composer.app.ui.completion.inline_completion")
 local keymaps = require("luiz.property_composer.app.keymaps")
 local nvim_editor = require("luiz.property_composer.support.nvim_editor")
-local path_completion = require("luiz.property_composer.app.ui.completion.path_completion")
 local property_catalog = require("luiz.property_composer.app.property_catalog_resolver")
 local property_suggestions = require("luiz.property_composer.app.ui.property_suggestions")
 local property_value_editor = require("luiz.property_composer.app.ui.property_value_editor")
@@ -26,21 +24,17 @@ local toast_marks = nvim_editor.create_namespace_ctx()
 
 ---@class PropertyComposerInputActions
 ---@field request_contextual_assistance fun()
----@field next_value_candidate fun(): boolean Whether the action handled the key.
 ---@field advance_to_next_property fun()
 ---@field select_collection fun()
 ---@field confirm_composition fun()
 ---@field cancel_composition fun()
 ---@field open_application_help fun()
----@field previous_value_candidate fun(): boolean
----@field dismiss_value_candidates? fun()
 
 ---@class PropertyComposerInputSurface
 ---@field buffer integer
 ---@field window integer
 ---@field request PropertyComposerInputOpenRequest
 ---@field diagnostics CompositionDiagnosticSession
----@field completion? PropertyInlineCompletion
 ---@field toast_mark_id? integer
 ---@field auto_suggestion_row? integer Row where automatic suggestions have already been considered.
 
@@ -109,10 +103,6 @@ P = {
                 request = request,
                 diagnostics = composition_diagnostics.attach(buffer, property_catalog.get_elements(), request.environment),
             }
-            input.completion = inline_completion.attach(buffer, {
-                window = window,
-                get_target = function() return P.get_value_completion_target(input) end,
-            })
             P.attach_input_actions(input)
             P.attach_document_commands(input)
             P.observe_document(input)
@@ -150,23 +140,9 @@ P = {
     attach_input_actions = function(surface)
         keymaps.attach_composition_input(surface.buffer, {
             request_contextual_assistance = function() P.request_contextual_assistance(surface) end,
-            next_value_candidate = function()
-                return inline_completion.move(surface.completion, 1)
-            end,
-            previous_value_candidate = function()
-                return inline_completion.move(surface.completion, -1)
-            end,
-            dismiss_value_candidates = function()
-                if not inline_completion.dismiss(surface.completion) then
-                    -- Use native Escape to leave Insert mode after completion has closed.
-                    nvim_editor.queue_keys_without_remapping("<Esc>")
-                end
-            end,
             advance_to_next_property = function()
-                if not inline_completion.accept(surface.completion) then
-                    nvim_editor.close_undo_block(surface.buffer)
-                    P.advance_to_next_property(surface, nvim_editor.get_cursor_row(surface.window))
-                end
+                nvim_editor.close_undo_block(surface.buffer)
+                P.advance_to_next_property(surface, nvim_editor.get_cursor_row(surface.window))
             end,
             select_collection = function()
                 local collection_id = collection_panel.select_collection_by_hint()
@@ -381,70 +357,6 @@ P = {
             return "", true
         end
         return value, false
-    end,
-
-    ---Read a value prefix and offer path or advisory candidates for that property.
-    ---@param surface PropertyComposerInputSurface
-    ---@return PropertyInlineCompletionTarget?
-    get_value_completion_target = function(surface)
-        local position = nvim_editor.get_cursor_position(surface.window)
-        local prefix = nvim_editor.get_cursor_line_prefix(surface.window)
-        local value_prefix = input_buffer_parser.parse_value_prefix(prefix)
-        if not value_prefix then return end
-        local property = property_catalog.get_property(value_prefix.property_id)
-        if not property then return end
-        local editor = property.editor
-        local path = editor and editor.type == "path" and editor or nil
-        local suggestions = property.suggestions
-        if not path and not suggestions then return end
-
-        local query, delimiter = value_prefix.text, value_prefix.delimiter
-        if not delimiter and (path or property.type == "string") then return end
-        if path and not query:find("/", 1, true) then return end
-        local candidates
-        if path then
-            candidates = function()
-                return path_completion.candidates(query, surface.request.environment.cwd, path.kind)
-            end
-        else
-            candidates = function()
-                return P.advisory_value_candidates(surface, suggestions, query, delimiter)
-            end
-        end
-        return {
-            row = position.row, column = position.column, query = query, automatic = path ~= nil,
-            candidates = candidates,
-            insert = function(text)
-                local replacement = delimiter and input_buffer_formatter.format_string_content(text, delimiter) or text
-                vim.api.nvim_buf_set_text(surface.buffer, position.row - 1, value_prefix.start_column,
-                    position.row - 1, position.column, { replacement })
-                vim.api.nvim_win_set_cursor(surface.window, { position.row, value_prefix.start_column + #replacement })
-            end,
-        }
-    end,
-
-    advisory_value_candidates = function(surface, suggestions, query, delimiter)
-        if type(suggestions) == "function" then
-            local _, values = input_buffer_parser.parse_document(nvim_editor.get_buffer_text(surface.buffer))
-            local ok, result = pcall(suggestions, {
-                document_property_values = values,
-                environment = surface.request.environment,
-            })
-            if not ok then return {} end
-            suggestions = result
-        end
-
-        local candidates = {}
-        for _, value in ipairs(suggestions) do
-            if not delimiter or type(value) == "string" then
-                local literal = input_buffer_formatter.format_value(value)
-                local text = delimiter and value or literal
-                if text:sub(1, #query) == query then
-                    candidates[#candidates + 1] = { label = literal, text = text }
-                end
-            end
-        end
-        return candidates
     end,
 
     ---@param surface PropertyComposerInputSurface

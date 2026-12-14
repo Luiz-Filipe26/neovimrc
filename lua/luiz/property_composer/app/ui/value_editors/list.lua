@@ -4,6 +4,7 @@ local editor_window = require("luiz.property_composer.app.ui.value_editors.suppo
 local formatter = require("luiz.property_composer.app.input_buffer_formatter")
 local keymaps = require("luiz.property_composer.app.keymaps")
 local nvim_editor = require("luiz.property_composer.support.nvim_editor")
+local path = require("luiz.property_composer.app.ui.value_editors.path")
 local slider = require("luiz.property_composer.app.ui.value_editors.slider")
 local text = require("luiz.property_composer.app.ui.value_editors.text")
 local toggle = require("luiz.property_composer.app.ui.value_editors.toggle")
@@ -130,15 +131,16 @@ P = {
             request.format = spec.item_color.format
             request.alpha = spec.item_color.alpha
             color_picker.open(request)
+        elseif item_editor.type == "path" then
+            list.close_item = path.close
+            request.cwd = spec.environment.cwd
+            request.kind = item_editor.kind
+            request.allow_new = item_editor.allow_new
+            path.open(request)
         else
             list.close_item = text.close
             request.scalar_type = spec.item_type
-            request.environment = spec.environment
-            if item_editor.type == "path" then
-                request.path = item_editor
-            else
-                request.placeholder = item_editor.placeholder
-            end
+            request.placeholder = item_editor.placeholder
             text.open(request)
         end
     end,

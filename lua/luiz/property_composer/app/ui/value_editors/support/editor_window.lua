@@ -49,6 +49,18 @@ M = {
         return surface
     end,
 
+    ---Start editing at the end of the buffer, after any previous Insert session ends.
+    ---@param surface PropertyValueWindow
+    start_typing_at_end = function(surface)
+        if nvim_editor.is_in_insert_mode() then
+            vim.schedule(function()
+                if surface.on_finish then nvim_editor.start_insert_at_end(surface.window) end
+            end)
+        else
+            nvim_editor.start_insert_at_end(surface.window)
+        end
+    end,
+
     ---@param surface PropertyValueWindow
     ---@param height integer
     ---@return integer actual_height

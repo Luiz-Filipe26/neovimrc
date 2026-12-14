@@ -9,6 +9,7 @@ local WINDOW_WIDTH = 62
 ---@field title string
 ---@field options PropertyComposer.Option[]
 ---@field current_value? PropertyComposer.Value
+---@field show_current_value_status? boolean Defaults to true.
 ---@field on_finish fun(value: PropertyComposer.Scalar?)
 
 ---@type PropertyValueWindow?
@@ -19,8 +20,10 @@ local M, P
 M = {
     ---@param request PropertySingleSelectRequest
     open = function(request)
-        local choices, focused_row = P.build_choices(request.options, request.current_value)
-        local title = request.current_value == nil and request.title .. " · No valid current value" or request.title
+        local show_status = request.show_current_value_status ~= false
+        local choices, focused_row = P.build_choices(request.options, request.current_value, show_status)
+        local title = show_status and request.current_value == nil and request.title .. " · No valid current value"
+            or request.title
         local surface = editor_window.open(title, WINDOW_WIDTH, math.max(1, #choices), request.on_finish)
         active_window = surface
         choice_list.render(surface, choices, focused_row, function(choice)
@@ -48,7 +51,7 @@ M = {
 
 ---@class PropertySingleSelectPrivate
 P = {
-    build_choices = function(options, current_value)
+    build_choices = function(options, current_value, show_status)
         local choices = {}
         local current_row, first_enabled
         for index, option in ipairs(options) do
@@ -61,7 +64,7 @@ P = {
                 first_enabled = index
             end
         end
-        if current_value ~= nil and not current_row then
+        if show_status and current_value ~= nil and not current_row then
             choices[#choices + 1] = {
                 option = choice_list.unavailable(current_value, "Current value is unavailable"),
                 marked = true,
