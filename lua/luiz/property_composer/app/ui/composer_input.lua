@@ -114,6 +114,7 @@ P = {
                 get_target = function() return P.get_value_completion_target(input) end,
             })
             P.attach_input_actions(input)
+            P.attach_document_commands(input)
             P.observe_document(input)
             property_suggestions.observe_document(buffer)
             if request.auto_suggestion then
@@ -184,6 +185,32 @@ P = {
                         nvim_editor.restore_editing_context(interaction)
                     end
                 end)
+            end,
+        })
+    end,
+
+    ---Route interactive write commands to confirmation in the document buffer.
+    ---@param surface PropertyComposerInputSurface
+    attach_document_commands = function(surface)
+        vim.api.nvim_create_autocmd("CmdlineLeave", {
+            buffer = surface.buffer,
+            callback = function()
+                local event = vim.v.event
+                ---@cast event { cmdtype: string, abort: boolean }
+                if event.cmdtype ~= ":" or event.abort then
+                    return
+                end
+
+                local command = vim.trim(vim.fn.getcmdline())
+                if command == "w" or command == "wq" then
+                    -- Update the live event and leave the typed command in history.
+                    vim.cmd("let v:event.abort = v:true")
+                    vim.schedule(function()
+                        if active_surface == surface then
+                            P.confirm_document(surface)
+                        end
+                    end)
+                end
             end,
         })
     end,
