@@ -92,10 +92,11 @@ P = {
         end
 
         local lines = { "", "  Keyboard shortcuts", "" }
-        vim.list_extend(lines, utils.format_aligned_columns(rows, {
+        local shortcut_lines = utils.format_aligned_columns(rows, {
             column_separator = "  ",
             indent = "  ",
-        }))
+        })
+        vim.list_extend(lines, shortcut_lines)
 
         vim.list_extend(lines, {
             "",

@@ -5,6 +5,11 @@ local nvim_editor = require("luiz.property_composer.support.nvim_editor")
 local property_catalog_resolver = require("luiz.property_composer.app.property_catalog_resolver")
 local utils = require("luiz.property_composer.support.utils")
 
+local COLUMN_SEPARATOR = "    "
+local COLUMN_HIGHLIGHTS = { "Identifier", "Constant", "Comment" }
+local DESCRIPTION_PADDING = " "
+local candidate_marks = nvim_editor.create_namespace_ctx()
+
 ---@alias PropertySuggestionsAnchor PropertyComposerEditorPosition
 ---@alias PropertySuggestionOrigin "automatic"|"explicit"
 
@@ -186,8 +191,8 @@ P = {
     ---@param request PropertySuggestionsSearch
     ---@param candidates PropertyCatalogEntry[]
     open_candidates = function(request, candidates)
-        local lines = P.format_candidate_lines(candidates, request)
-        local config = P.fit_popup_window(request.anchor, lines)
+        local lines, layout = P.format_candidate_lines(candidates, request)
+        local config = P.fit_popup_window(request.anchor, lines, candidates)
         if not config then
             return
         end
@@ -201,7 +206,7 @@ P = {
         }
         active_popup = popup
 
-        local opened, failure = pcall(P.open_popup_window, popup, config, lines)
+        local opened, failure = pcall(P.open_popup_window, popup, config, lines, layout)
         if not opened then
             M.close()
             error(failure, 0)
@@ -219,8 +224,9 @@ P = {
     ---@param popup PropertySuggestionsPopup
     ---@param config vim.api.keyset.win_config
     ---@param lines string[]
-    open_popup_window = function(popup, config, lines)
-        nvim_editor.replace_buffer_lines(popup.buffer, lines)
+    ---@param layout TextLayout
+    open_popup_window = function(popup, config, lines, layout)
+        P.render_candidate_lines(popup.buffer, lines, layout)
         P.attach_popup_keymaps(popup)
 
         if popup.resume_insert then
@@ -231,6 +237,11 @@ P = {
         vim.wo[window].cursorline = true
         local selected_row = P.find_selection_row(popup.candidates, popup.request)
         nvim_editor.move_cursor_to_line_start(window, selected_row)
+        P.update_description(popup)
+        vim.api.nvim_create_autocmd("CursorMoved", {
+            buffer = popup.buffer,
+            callback = function() P.update_description(popup) end,
+        })
 
         nvim_editor.on_resize_while_buffer_exists(popup.buffer, { scope = "editor" }, function()
             P.resize_popup(popup)
@@ -282,8 +293,8 @@ P = {
     update_popup_candidates = function(popup, request, candidates)
         local row = nvim_editor.get_cursor_row(popup.window)
         local selected_candidate = popup.candidates[row]
-        local lines = P.format_candidate_lines(candidates, request)
-        local config = P.fit_popup_window(popup.anchor, lines)
+        local lines, layout = P.format_candidate_lines(candidates, request)
+        local config = P.fit_popup_window(popup.anchor, lines, candidates)
         if not config then
             M.close()
             return
@@ -292,9 +303,10 @@ P = {
         popup.request = request
         popup.candidates = candidates
         vim.api.nvim_win_set_config(popup.window, config)
-        nvim_editor.replace_buffer_lines(popup.buffer, lines)
+        P.render_candidate_lines(popup.buffer, lines, layout)
         local selected_row = P.find_selection_row(candidates, request, selected_candidate)
         nvim_editor.move_cursor_to_line_start(popup.window, selected_row)
+        P.update_description(popup)
     end,
 
     ---@param popup PropertySuggestionsPopup
@@ -337,90 +349,88 @@ P = {
 
     ---@param candidates PropertyCatalogEntry[]
     ---@param request PropertySuggestionsSearch
-    ---@return string[]
+    ---@return string[] lines
+    ---@return TextLayout layout
     format_candidate_lines = function(candidates, request)
-        local max_width = nvim_editor.get_max_rounded_float_width()
-        local values = request.context.document_property_values
-        local lines = {}
+        local rows = {}
+        local identifier_width, label_width = 0, 0
         for row, candidate in ipairs(candidates) do
-            lines[row] = P.format_candidate_line(
-                candidate, values[candidate.id], request.declared_properties[candidate.id] == true, max_width
-            )
+            local value = request.context.document_property_values[candidate.id]
+            local preview = request.declared_properties[candidate.id] and "[no value]" or "—"
+            if value ~= nil then
+                preview = utils.to_single_line(input_buffer_formatter.format_value(value))
+            end
+            local label = utils.to_single_line(candidate.element.label)
+            rows[row] = { candidate.id, preview, label }
+            identifier_width = math.max(identifier_width, vim.fn.strdisplaywidth(candidate.id))
+            label_width = math.max(label_width, vim.fn.strdisplaywidth(label))
         end
-        return lines
+
+        local max_value_width = math.max(1,
+            nvim_editor.get_max_rounded_float_width() - identifier_width - label_width - 2 * #COLUMN_SEPARATOR)
+        for _, row in ipairs(rows) do
+            row[2] = utils.abbreviate_text(row[2], max_value_width) or "…"
+        end
+        return utils.format_aligned_columns(rows, { column_separator = COLUMN_SEPARATOR, indent = "" })
     end,
 
-    ---@param candidate PropertyCatalogEntry
-    ---@param value PropertyComposer.Value?
-    ---@param is_declared boolean
-    ---@param max_width integer
-    ---@return string
-    format_candidate_line = function(candidate, value, is_declared, max_width)
-        local line = candidate.id
-        if value ~= nil then
-            local declaration, value_column = input_buffer_formatter.format_declaration(candidate.id, value)
-            line = utils.to_single_line(declaration)
-            if vim.fn.strdisplaywidth(line) > max_width then
-                return P.abbreviate_value(candidate.id, line, value_column, max_width)
-            end
-        elseif is_declared then
-            line = line .. " [no value]"
-            if vim.fn.strdisplaywidth(line) > max_width then
-                return P.abbreviate_value(candidate.id, line, #candidate.id + 1, max_width)
-            end
-        end
-
-        local label = utils.to_single_line(candidate.element.label)
-        if label ~= candidate.id then
-            local separator = is_declared and "  ·  " or "  "
-            local labeled_line = line .. separator .. label
-            if vim.fn.strdisplaywidth(labeled_line) > max_width then
-                return line
-            end
-            line = labeled_line
-        end
-        if candidate.element.description then
-            local description = utils.to_single_line(candidate.element.description)
-            local described_line = line .. "  —  " .. description
-            if vim.fn.strdisplaywidth(described_line) <= max_width then
-                line = described_line
+    ---@param buffer integer
+    ---@param lines string[]
+    ---@param layout TextLayout
+    render_candidate_lines = function(buffer, lines, layout)
+        nvim_editor.replace_buffer_lines(buffer, lines)
+        candidate_marks:clear_buffer(buffer)
+        for row, cells in ipairs(layout) do
+            for column, cell in ipairs(cells) do
+                if cell.start_column < cell.end_column then
+                    candidate_marks:highlight(buffer, {
+                        row = row,
+                        start_column = cell.start_column,
+                        end_column = cell.end_column,
+                        hl_group = COLUMN_HIGHLIGHTS[column],
+                    })
+                end
             end
         end
-        return line
     end,
 
-    ---Abbreviate the value to fit the popup, retaining the identifier.
-    ---@param property_id PropertyComposer.ElementId
-    ---@param line string
-    ---@param value_column integer Zero-based byte column where the value begins.
-    ---@param max_width integer
-    ---@return string
-    abbreviate_value = function(property_id, line, value_column, max_width)
-        local prefix = line:sub(1, value_column)
-        local value_text = line:sub(value_column + 1)
-        local preview = utils.abbreviate_text(value_text, max_width, prefix)
-        if preview then
-            return preview
+    ---@param popup PropertySuggestionsPopup
+    update_description = function(popup)
+        local window = assert(popup.window)
+        local candidate = popup.candidates[nvim_editor.get_cursor_row(window)]
+        local description = candidate and candidate.element.description
+        ---@type string|[string, string][]
+        local footer = ""
+        if description and description ~= "" then
+            local width = nvim_editor.get_window_text_width(window) - 2 * #DESCRIPTION_PADDING
+            local text = utils.abbreviate_text(utils.to_single_line(description), width)
+            if text then
+                footer = { { DESCRIPTION_PADDING .. text .. DESCRIPTION_PADDING, "Comment" } }
+            end
         end
-
-        local abbreviated = property_id .. " …"
-        return vim.fn.strdisplaywidth(abbreviated) <= max_width and abbreviated or property_id
+        vim.api.nvim_win_set_config(window, { footer = footer })
     end,
 
     ---@param anchor PropertySuggestionsAnchor
     ---@param lines string[]
+    ---@param candidates PropertyCatalogEntry[]
     ---@return vim.api.keyset.win_config?
-    fit_popup_window = function(anchor, lines)
-        return nvim_editor.fit_anchored_window(anchor, {
-            width = math.max(1, nvim_editor.get_max_display_width(lines)),
-            height = #lines,
-        })
+    fit_popup_window = function(anchor, lines, candidates)
+        local width = nvim_editor.get_max_display_width(lines)
+        for _, candidate in ipairs(candidates) do
+            local description = candidate.element.description
+            if description and description ~= "" then
+                local description_width = vim.fn.strdisplaywidth(utils.to_single_line(description))
+                width = math.max(width, description_width + 2 * #DESCRIPTION_PADDING)
+            end
+        end
+        return nvim_editor.fit_anchored_window(anchor, { width = math.max(1, width), height = #lines })
     end,
 
     ---@param popup PropertySuggestionsPopup
     resize_popup = function(popup)
-        local lines = P.format_candidate_lines(popup.candidates, popup.request)
-        local config = P.fit_popup_window(popup.anchor, lines)
+        local lines, layout = P.format_candidate_lines(popup.candidates, popup.request)
+        local config = P.fit_popup_window(popup.anchor, lines, popup.candidates)
         if not config then
             -- Close after VimResized so BufWipeout can release the resize listener.
             vim.schedule(function()
@@ -433,8 +443,9 @@ P = {
 
         local row = nvim_editor.get_cursor_row(popup.window)
         vim.api.nvim_win_set_config(popup.window, config)
-        nvim_editor.replace_buffer_lines(popup.buffer, lines)
+        P.render_candidate_lines(popup.buffer, lines, layout)
         nvim_editor.move_cursor_to_line_start(popup.window, row)
+        P.update_description(popup)
     end,
 }
 

@@ -148,6 +148,7 @@ M = {
     ---@param rows string[][]
     ---@param options PropertyComposerAlignedColumnsOptions
     ---@return string[]
+    ---@return TextLayout layout Byte ranges of the cell contents, excluding padding.
     format_aligned_columns = function(rows, options)
         local column_widths = {}
         for _, row in ipairs(rows) do
@@ -156,15 +157,23 @@ M = {
             end
         end
 
-        local lines = {}
+        local lines, layout = {}, {}
         for row_index, row in ipairs(rows) do
-            local cells = {}
+            local cells, positions = {}, {}
+            local start_column = #options.indent
             for column, cell in ipairs(row) do
+                positions[column] = {
+                    text = cell,
+                    start_column = start_column,
+                    end_column = start_column + #cell,
+                }
                 cells[column] = column < #row and M.pad_right(cell, column_widths[column]) or cell
+                start_column = start_column + #cells[column] + #options.column_separator
             end
             lines[row_index] = options.indent .. table.concat(cells, options.column_separator)
+            layout[row_index] = positions
         end
-        return lines
+        return lines, layout
     end,
 
     ---Distribute single-line items across rows by display width, keeping each item intact.
