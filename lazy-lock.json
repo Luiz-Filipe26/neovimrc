@@ -1,6 +1,6 @@
 {
   "LuaSnip": { "branch": "master", "commit": "642b0c595e11608b4c18219e93b88d7637af27bc" },
-  "basis.nvim": { "branch": "main", "commit": "059424a3bdc2290bd9c8cc96d5dde686262b7ea6" },
+  "basis.nvim": { "branch": "main", "commit": "5e029c3df02ab7c7b0d5dd820c104fc9bf855e3c" },
   "ccc.nvim": { "branch": "main", "commit": "9d1a256e006decc574789dfc7d628ca11644d4c2" },
   "cellular-automaton.nvim": { "branch": "main", "commit": "1606e9d5d04ff254023c3f3c62842d065708d6d3" },
   "cloak.nvim": { "branch": "main", "commit": "648aca6d33ec011dc3166e7af3b38820d01a71e4" },

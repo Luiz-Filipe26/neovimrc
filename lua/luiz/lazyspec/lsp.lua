@@ -34,49 +34,15 @@ return {
             vim.lsp.enable(name)
         end
 
-        enable("lua_ls", {
-            handlers = {
-                ["workspace/configuration"] = function(err, params, ctx)
-                    local response = vim.lsp.handlers["workspace/configuration"](err, params, ctx)
-                    local client = vim.lsp.get_client_by_id(ctx.client_id)
-                    local root = client and client.config.root_dir
-                    local config_root = vim.uv.fs_realpath(vim.fn.stdpath("config"))
-                    if not response or not root or vim.uv.fs_realpath(root) ~= config_root then
-                        return response
-                    end
-
-                    for index, item in ipairs(params.items or {}) do
-                        if item.section == "Lua" and item.scopeUri
-                            and vim.uv.fs_realpath(vim.uri_to_fname(item.scopeUri)) == config_root
-                        then
-                            local runtime = assert(vim.uv.fs_realpath(vim.fn.expand("$VIMRUNTIME")))
-                            local library_paths = { [runtime] = true }
-                            for name, plugin in pairs(require("lazy.core.config").plugins) do
-                                if name ~= "nvim-lspconfig" and name ~= "none-ls.nvim" and name ~= "mason.nvim"
-                                    and vim.fn.isdirectory(plugin.dir) == 1
-                                then
-                                    local path = vim.uv.fs_realpath(plugin.dir)
-                                    if path then
-                                        library_paths[path] = true
-                                    end
-                                end
-                            end
-                            local libraries = vim.tbl_keys(library_paths)
-                            table.sort(libraries)
-
-                            response[index] = vim.tbl_deep_extend("force", response[index], {
-                                runtime = { version = "LuaJIT", path = { "lua/?.lua", "lua/?/init.lua" } },
-                                workspace = { checkThirdParty = false, library = libraries },
-                            })
-                        end
-                    end
-                    return response
-                end,
-            },
-            settings = {
-                Lua = { diagnostics = { globals = { "vim", "it", "describe" } } }
-            }
-        })
+        if not thin then
+            local lua_ls_workspaces = require("luiz.lua_ls_workspaces")
+            enable("lua_ls", {
+                root_dir = lua_ls_workspaces.select_root,
+                handlers = {
+                    ["workspace/configuration"] = lua_ls_workspaces.handle_configuration,
+                },
+            })
+        end
         enable("clangd", {
             filetypes = { "c", "cpp", "objc", "objcpp", "cuda" },
         })
