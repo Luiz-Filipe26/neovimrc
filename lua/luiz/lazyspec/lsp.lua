@@ -116,7 +116,10 @@ return {
                 then
                     return false
                 end
-                return previous_cmp_enabled()
+                if type(previous_cmp_enabled) == "function" then
+                    return previous_cmp_enabled()
+                end
+                return previous_cmp_enabled == true
             end,
             snippet = { expand = function(args) require('luasnip').lsp_expand(args.body) end },
             mapping = cmp.mapping.preset.insert(require('luiz.remap').cmp_remaps()),

@@ -1,10 +1,10 @@
 local map = vim.keymap.set
-local function nmap(...) vim.keymap.set("n", ...) end
-local function vmap(...) vim.keymap.set("v", ...) end
-local function imap(...) vim.keymap.set("i", ...) end
-local function xmap(...) vim.keymap.set("x", ...) end
-local function tmap(...) vim.keymap.set("t", ...) end
-local function nvmap(...) vim.keymap.set({ "n", "v" }, ...) end
+local function nmap(...) map("n", ...) end
+local function vmap(...) map("v", ...) end
+local function imap(...) map("i", ...) end
+local function xmap(...) map("x", ...) end
+local function tmap(...) map("t", ...) end
+local function nvmap(...) map({ "n", "v" }, ...) end
 
 vim.g.mapleader = " "
 --nmap("<leader>pv", vim.cmd.Ex)
@@ -168,18 +168,13 @@ local plugin_remaps = {
         end)
     end,
     ["trouble.nvim"] = function()
-        local trouble = require("trouble")
         nmap("<leader>tt", function()
             vim.cmd("Trouble diagnostics toggle")
         end)
 
-        nmap("]t", function()
-            trouble.next({ skip_groups = true, jump = true })
-        end, { desc = "Next Trouble item" })
+        nmap("]t", "<cmd>Trouble next jump=true<CR>", { desc = "Next Trouble item" })
 
-        nmap("[t", function()
-            trouble.prev({ skip_groups = true, jump = true })
-        end, { desc = "Previous Trouble item" })
+        nmap("[t", "<cmd>Trouble prev jump=true<CR>", { desc = "Previous Trouble item" })
     end,
     ["nvim-tree.lua"] = function()
         nmap("<C-n>", function()
@@ -204,9 +199,13 @@ local plugin_remaps = {
         nmap("<leader>mb", ":CMakeBuild<CR>", { noremap = true, silent = true })
         nmap("<leader>mr", ":CMakeRun<CR>", { noremap = true, silent = true })
         nmap("<leader>md", ":CMakeDebug<CR>", { noremap = true, silent = true })
-        nmap("<leader>mu",
-            function() require("cmake-tools").select_cwd({ args = vim.fn.expand("%:p:h") }) end,
-            { desc = "Update CMake cwd to current buffer directory" })
+        nmap("<leader>mu", function()
+            vim.api.nvim_cmd({
+                cmd = "CMakeSelectCwd",
+                args = { vim.fn.expand("%:p:h") },
+                magic = { file = false, bar = false },
+            }, {})
+        end, { desc = "Update CMake cwd to current buffer directory" })
         nmap("<leader>mU", function()
             require("cmake-tools").select_build_dir({
                 args = vim.fn.expand("%:p:h") .. "/out/${variant:buildType}"

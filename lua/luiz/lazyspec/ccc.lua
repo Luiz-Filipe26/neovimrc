@@ -12,7 +12,7 @@ return {
                     label = " Color Picker",
                     documentation = "Opens ccc.nvim color picker",
                     kind = require("cmp").lsp.CompletionItemKind.Color,
-                    filter = function(before_cursor, entire_line, context)
+                    filter = function(before_cursor)
                         local last_word = before_cursor:match("(%S+)%s*$")
                         return last_word == "color:" or last_word == "background-color:"
                     end,
