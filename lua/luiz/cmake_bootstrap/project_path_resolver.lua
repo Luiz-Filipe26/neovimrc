@@ -1,5 +1,5 @@
-local uv = vim.uv
-local M, P
+local filesystem = require("basis.filesystem")
+local M
 
 ---@class CMakeBootstrapProjectPathResolver
 M = {
@@ -21,9 +21,10 @@ M = {
     ---@return string? directory
     ---@return string? issue
     resolve_parent_directory = function(path, cwd)
-        local absolute = P.resolve_absolute_path(path, cwd)
-        local parent = uv.fs_realpath(absolute)
-        local stat = parent and uv.fs_stat(parent)
+        local absolute, issue = filesystem.resolve_absolute_path(path, cwd)
+        if not absolute then return nil, issue end
+        local parent = filesystem.canonicalize_path(absolute, cwd)
+        local stat = parent and filesystem.get_path_info(parent, cwd)
         if not stat or stat.type ~= "directory" then
             return nil, "Expected an existing parent directory: " .. absolute
         end
@@ -36,31 +37,18 @@ M = {
     ---@return string? compiler
     ---@return string? issue
     resolve_compiler = function(path, cwd)
-        local absolute = P.resolve_absolute_path(path, cwd)
-        local stat = uv.fs_stat(absolute)
+        local absolute, issue = filesystem.resolve_absolute_path(path, cwd)
+        if not absolute then return nil, issue end
+        local stat = filesystem.get_path_info(absolute, cwd)
         if not stat or stat.type ~= "file" or vim.fn.executable(absolute) ~= 1 then
             return nil, "Expected an executable compiler file: " .. absolute
         end
 
         -- Preserve the executable's filename. Compiler drivers can behave differently
         -- depending on the name used to invoke them, as with clang and clang++.
-        local parent = uv.fs_realpath(vim.fs.dirname(absolute))
+        local parent = filesystem.canonicalize_path(vim.fs.dirname(absolute), cwd)
         if not parent then return nil, "Could not resolve compiler path: " .. absolute end
         return vim.fs.joinpath(parent, vim.fs.basename(absolute))
-    end,
-}
-
----@class CMakeBootstrapProjectPathResolverPrivate
-P = {
-    ---@param path string
-    ---@param cwd string
-    ---@return string
-    resolve_absolute_path = function(path, cwd)
-        if path:sub(1, 2) == "~/" then
-            return vim.fs.joinpath(vim.fn.expand("~"), path:sub(3))
-        end
-        if vim.fn.isabsolutepath(path) == 1 then return path end
-        return vim.fs.joinpath(cwd, path)
     end,
 }
 

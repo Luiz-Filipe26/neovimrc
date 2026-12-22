@@ -1,6 +1,7 @@
 return {
     {
         "Luiz-Filipe26/health-check-filter.nvim",
+        dependencies = { "Luiz-Filipe26/basis.nvim" },
         opts = {
             blocked_exacts = {
                 "Go: not available",

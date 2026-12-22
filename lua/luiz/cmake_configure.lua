@@ -1,11 +1,8 @@
-local lsp = require("luiz.lsp")
+local filesystem = require("basis.filesystem")
+local editor = require("basis.nvim")
 local M = {}
 local uv = vim.uv
 local database_name = "compile_commands.json"
-
-local function absolute(root, path)
-    return vim.fs.normalize(path:sub(1, 1) == "/" and path or vim.fs.joinpath(root, path))
-end
 
 local function configure_build_dir(cmake, args, root)
     -- CMake Tools dispatches configure as "-B ... -S ." or "--preset ...".
@@ -18,7 +15,7 @@ local function configure_build_dir(cmake, args, root)
             directory = arg:sub(3)
         end
     end
-    return absolute(root, directory)
+    return vim.fs.normalize(assert(filesystem.resolve_absolute_path(directory, root)))
 end
 
 local function database_from(root, build_dir)
@@ -47,22 +44,11 @@ local function publish_database(root, database)
 
     local target = old.type == "link" and uv.fs_readlink(link)
     if not target or vim.fs.basename(target) ~= database_name
-        or not vim.fs.relpath(root, absolute(root, target)) then
+        or not vim.fs.relpath(root, vim.fs.normalize(assert(filesystem.resolve_absolute_path(target, root)))) then
         return nil, "the project already has its own " .. database_name
     end
 
-    -- Keep the previous link usable if creating its replacement fails.
-    local staging, err = uv.fs_mkdtemp(vim.fs.joinpath(root, ".nvim-cmake-XXXXXX"))
-    if not staging then return nil, err end
-    local replacement = vim.fs.joinpath(staging, database_name)
-    local ok
-    ok, err = uv.fs_symlink(database, replacement)
-    if ok then
-        ok, err = uv.fs_rename(replacement, link)
-        if not ok then uv.fs_unlink(replacement) end
-    end
-    uv.fs_rmdir(staging)
-    return ok, err
+    return filesystem.replace_symlink_atomically(link, database)
 end
 
 local function uses_database(client, root, database)
@@ -98,7 +84,9 @@ local function refresh_clangd(root, build_dir)
 
     for _, client in ipairs(vim.lsp.get_clients({ name = "clangd" })) do
         if uses_database(client, root, database) then
-            lsp.restart_client(client)
+            editor.restart_lsp_client(client, function(_, issue)
+                if issue then vim.notify(issue, vim.log.levels.WARN) end
+            end)
         end
     end
 end
