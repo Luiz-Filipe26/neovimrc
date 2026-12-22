@@ -24,7 +24,7 @@ P = {
                 ---@cast values CMakeBootstrap.Inputs
                 local result, issue = project_materializer.create(values, cwd)
                 if not result then
-                    vim.notify(issue, vim.log.levels.ERROR, { title = "CMake Bootstrap" })
+                    vim.notify(assert(issue), vim.log.levels.ERROR, { title = "CMake Bootstrap" })
                     return
                 end
                 vim.notify(("Created CMake project at %s\nConfigure and build preset: %s"):format(

@@ -28,19 +28,20 @@ M = {
     ---Create the project in a new directory using values validated by the composition.
     ---@param inputs CMakeBootstrap.Inputs
     ---@param cwd string
-    ---@return CMakeBootstrap.CreatedProject?, string?
+    ---@return CMakeBootstrap.CreatedProject? project
+    ---@return string? issue Always present when project creation fails.
     create = function(inputs, cwd)
         local directory, issue = project_path_resolver.resolve_project_directory(
             inputs.directory_name, inputs.parent_directory, cwd
         )
-        if not directory then return nil, issue end
+        if not directory then return nil, assert(issue) end
 
         local compiler
         local compiler_field = inputs.language == "C" and "c_compiler" or "cxx_compiler"
         local compiler_value = inputs[compiler_field]
         if compiler_value then
             compiler, issue = project_path_resolver.resolve_compiler(compiler_value, cwd)
-            if not compiler then return nil, issue end
+            if not compiler then return nil, assert(issue) end
         end
 
         local files, subdirectories = project_template_renderer.render(inputs, compiler)

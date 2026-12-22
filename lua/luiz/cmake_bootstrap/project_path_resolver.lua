@@ -8,7 +8,7 @@ M = {
     ---@param parent_directory string
     ---@param cwd string
     ---@return string? directory
-    ---@return string? issue
+    ---@return string? issue Always present when the directory cannot be resolved.
     resolve_project_directory = function(directory_name, parent_directory, cwd)
         local parent, issue = M.resolve_parent_directory(parent_directory, cwd)
         if not parent then return nil, issue end
@@ -19,7 +19,7 @@ M = {
     ---@param path string
     ---@param cwd string
     ---@return string? directory
-    ---@return string? issue
+    ---@return string? issue Always present when the parent directory cannot be resolved.
     resolve_parent_directory = function(path, cwd)
         local absolute, issue = filesystem.resolve_absolute_path(path, cwd)
         if not absolute then return nil, issue end
@@ -35,7 +35,7 @@ M = {
     ---@param path string
     ---@param cwd string
     ---@return string? compiler
-    ---@return string? issue
+    ---@return string? issue Always present when the compiler cannot be resolved.
     resolve_compiler = function(path, cwd)
         local absolute, issue = filesystem.resolve_absolute_path(path, cwd)
         if not absolute then return nil, issue end

@@ -15,8 +15,6 @@ return {
         local thin = vim.env.NVIM_THIN == "1"
         local lsp_zero = require('lsp-zero')
         if not thin then
-            lsp_zero.preset("recommended")
-
             require('mason-lspconfig').setup({
                 ensure_installed = {},
                 handlers = nil,
@@ -126,7 +124,7 @@ return {
 
 
         vim.diagnostic.config({
-            float = { focusable = false, style = "minimal", border = "rounded", source = "always", header = "", prefix = "" },
+            float = { focusable = false, style = "minimal", border = "rounded", source = true, header = "", prefix = "" },
         })
     end,
 }
