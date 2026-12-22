@@ -37,6 +37,33 @@ return {
         end
 
         enable("lua_ls", {
+            on_init = function(client)
+                local root = client.config.root_dir
+                if not root or vim.uv.fs_realpath(root) ~= vim.uv.fs_realpath(vim.fn.stdpath("config")) then
+                    return
+                end
+
+                local runtime = assert(vim.uv.fs_realpath(vim.fn.expand("$VIMRUNTIME")))
+                local library_paths = { [runtime] = true }
+                for _, plugin in pairs(require("lazy.core.config").plugins) do
+                    if vim.fn.isdirectory(plugin.dir) == 1 then
+                        local path = vim.uv.fs_realpath(plugin.dir)
+                        if path then
+                            library_paths[path] = true
+                        end
+                    end
+                end
+                local libraries = vim.tbl_keys(library_paths)
+                table.sort(libraries)
+
+                client.settings = vim.tbl_deep_extend("force", client.settings, {
+                    Lua = {
+                        runtime = { version = "LuaJIT", path = { "lua/?.lua", "lua/?/init.lua" } },
+                        workspace = { checkThirdParty = false, library = libraries },
+                    },
+                })
+                client:notify("workspace/didChangeConfiguration", { settings = client.settings })
+            end,
             settings = {
                 Lua = { diagnostics = { globals = { "vim", "it", "describe" } } }
             }
