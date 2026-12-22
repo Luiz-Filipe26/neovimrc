@@ -10,7 +10,7 @@ return {
         dependencies = { 'williamboman/mason.nvim', 'williamboman/mason-lspconfig.nvim' },
         config = function()
             local tools = {
-                "lua_ls",
+                "emmylua_ls",
                 "cssls",
                 "jsonls",
                 "rust_analyzer",
