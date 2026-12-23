@@ -135,9 +135,10 @@ return {
         nvmap("<space>ca", vim.lsp.buf.code_action)
         nmap("gr", vim.lsp.buf.references)
         nmap("<leader>cd", vim.diagnostic.open_float)
-        nmap("<space>f", function()
-            vim.lsp.buf.format { async = true }
-        end)
+    end,
+
+    register_formatting_keymap = function(format_current_buffer)
+        nmap("<leader>f", format_current_buffer, { desc = "Format buffer" })
     end,
 
     register_undotree_keymaps = function()
