@@ -58,5 +58,9 @@ return {
                 },
             },
         },
-    }
+    },
+    config = function(_, opts)
+        require("nvim-tree").setup(opts)
+        require("luiz.remap").register_nvim_tree_keymaps()
+    end,
 }

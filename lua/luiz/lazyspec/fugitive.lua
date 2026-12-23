@@ -22,5 +22,6 @@ return { "tpope/vim-fugitive", config = function()
             vim.cmd('Git push -u origin ' .. branch)
         end
     end, {})
+    require("luiz.remap").register_fugitive_keymaps()
 end,
 }

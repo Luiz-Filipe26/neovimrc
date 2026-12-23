@@ -4,5 +4,8 @@ return {
     dependencies = {
         {'nvim-lua/plenary.nvim'}
     },
-    config = true
+    config = function(_, opts)
+        require("telescope").setup(opts)
+        require("luiz.remap").register_telescope_keymaps()
+    end,
 }

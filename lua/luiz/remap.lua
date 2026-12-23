@@ -6,74 +6,85 @@ local function xmap(...) map("x", ...) end
 local function tmap(...) map("t", ...) end
 local function nvmap(...) map({ "n", "v" }, ...) end
 
-vim.g.mapleader = " "
---nmap("<leader>pv", vim.cmd.Ex)
+return {
+    register_editor_keymaps = function()
+        --nmap("<leader>pv", vim.cmd.Ex)
 
-vmap("J", ":m '>+1<CR>gv=gv")
-vmap("K", ":m '<-2<CR>gv=gv")
+        vmap("J", ":m '>+1<CR>gv=gv")
+        vmap("K", ":m '<-2<CR>gv=gv")
 
-nmap("J", "mzJ`z")
-nmap("<C-d>", "<C-d>zz")
-nmap("<C-u>", "<C-u>zz")
-nmap("<C-p>", "<C-b>", { desc = "Scroll one page backward" })
-nmap("n", "nzzzv")
-nmap("N", "Nzzzv")
+        nmap("J", "mzJ`z")
+        nmap("<C-d>", "<C-d>zz")
+        nmap("<C-u>", "<C-u>zz")
+        nmap("<C-p>", "<C-b>", { desc = "Scroll one page backward" })
+        nmap("n", "nzzzv")
+        nmap("N", "Nzzzv")
 
--- greatest remap ever
-xmap("<leader>P", [["_dP]])
-nvmap("<leader>p", [["+p]])
+        -- greatest remap ever
+        xmap("<leader>P", [["_dP]])
+        nvmap("<leader>p", [["+p]])
 
--- my personal remap
+        -- my personal remap
 
--- next greatest remap ever : asbjornHaland
-nvmap("<leader>y", [["+y]])
-nmap("<leader>Y", [["+Y]])
+        -- next greatest remap ever : asbjornHaland
+        nvmap("<leader>y", [["+y]])
+        nmap("<leader>Y", [["+Y]])
 
-nvmap("<leader>d", [["_d]])
+        nvmap("<leader>d", [["_d]])
 
-imap("<C-c>", "<Esc>")
+        imap("<C-c>", "<Esc>")
 
-nmap("Q", "<nop>")
--- Session switching will be designed with the tmux-centered project workflow in block 3.6.
--- nmap("<leader>ts", ...)
+        nmap("Q", "<nop>")
+        -- Session switching will be designed with the tmux-centered project workflow in block 3.6.
+        -- nmap("<leader>ts", ...)
 
-nmap("<C-k>", "<cmd>cnext<CR>zz")
-nmap("<C-j>", "<cmd>cprev<CR>zz")
-nmap("<leader>k", "<cmd>lnext<CR>zz")
-nmap("<leader>j", "<cmd>lprev<CR>zz")
+        nmap("<C-k>", "<cmd>cnext<CR>zz")
+        nmap("<C-j>", "<cmd>cprev<CR>zz")
+        nmap("<leader>k", "<cmd>lnext<CR>zz")
+        nmap("<leader>j", "<cmd>lprev<CR>zz")
 
-nmap("<leader>s", [[:%s/\<<C-r><C-w>\>/<C-r><C-w>/gI<Left><Left><Left>]])
-nmap("<leader>x", "<cmd>!chmod +x %<CR>", { silent = true })
+        nmap("<leader>s", [[:%s/\<<C-r><C-w>\>/<C-r><C-w>/gI<Left><Left><Left>]])
+        nmap("<leader>x", "<cmd>!chmod +x %<CR>", { silent = true })
 
-if vim.env.NVIM_THIN ~= "1" then
-    nvmap("<leader>ew", ":lua require('luiz.cpp_build').Compile_all_cpp_files()<CR>", { noremap = true, silent = true })
-    nvmap("<leader>ee", ":lua require('luiz.cpp_build').Compile_current_file()<CR>", { noremap = true, silent = true })
-    nvmap("<leader>er", ":lua require('luiz.cpp_build').Run_current_file()<CR>", { noremap = true, silent = true })
-end
+        if vim.env.NVIM_THIN ~= "1" then
+            nvmap("<leader>ew", ":lua require('luiz.cpp_build').Compile_all_cpp_files()<CR>", { noremap = true, silent = true })
+            nvmap("<leader>ee", ":lua require('luiz.cpp_build').Compile_current_file()<CR>", { noremap = true, silent = true })
+            nvmap("<leader>er", ":lua require('luiz.cpp_build').Run_current_file()<CR>", { noremap = true, silent = true })
+        end
 
-tmap("<Esc>", "<C-\\><C-n>")
+        tmap("<Esc>", "<C-\\><C-n>")
+    end,
 
-local function remap_plugin(name, on_loaded)
-    vim.api.nvim_create_autocmd("User", {
-        pattern = "LazyLoad",
-        callback = function(args)
-            if args.data == name then
-                on_loaded()
-            end
-        end,
-    })
-end
+    register_quickfix_keymaps = function()
+        vim.api.nvim_create_autocmd("FileType", {
+            pattern = "qf",
+            callback = function(event)
+                vim.keymap.set("n", "<CR>", function()
+                    local list_window = vim.api.nvim_get_current_win()
+                    local list_info = vim.fn.getwininfo(list_window)[1]
+                    local jump_command = list_info.loclist == 1 and ":.ll" or ":.cc"
 
-local function execute_all_remaps(plugin_remaps)
-    for plugin_name, remap_func in pairs(plugin_remaps) do
-        remap_plugin(plugin_name, remap_func)
-    end
-end
+                    vim.cmd(jump_command)
+                    vim.api.nvim_win_close(list_window, true)
+                end, { buffer = event.buf, desc = "Open selected list entry and close list" })
 
-local plugin_remaps = {
-    ["LuaSnip"] = function()
+                vim.keymap.set("n", "o", function()
+                    local current_window = vim.api.nvim_get_current_win()
+                    local list_info = vim.fn.getwininfo(current_window)[1]
+                    local jump_command = list_info.loclist == 1 and ":.ll" or ":.cc"
+
+                    vim.cmd(jump_command)
+                end, { buffer = event.buf, desc = "Open selected list entry and keep list" })
+
+                vim.keymap.set("n", "q", function()
+                    vim.api.nvim_win_close(0, true)
+                end, { buffer = event.buf, desc = "Close list without navigating" })
+            end,
+        })
+    end,
+
+    register_luasnip_keymaps = function()
         local ls = require("luasnip")
-        ls.filetype_extend("javascript", { "jsdoc" })
         vim.keymap.set({ "i", "s" }, "<C-j>", function()
             ls.jump(1)
         end, { silent = true })
@@ -86,7 +97,8 @@ local plugin_remaps = {
             end
         end, { silent = true })
     end,
-    ["telescope.nvim"] = function()
+
+    register_telescope_keymaps = function()
         local builtin = require("telescope.builtin")
 
         nmap("<leader>pf", builtin.find_files, {})
@@ -95,13 +107,15 @@ local plugin_remaps = {
             builtin.grep_string({ search = vim.fn.input("Grep > ") })
         end)
     end,
-    ["vim-fugitive"] = function()
+
+    register_fugitive_keymaps = function()
         nmap("<leader>gs", vim.cmd.Git)
         nmap("<leader>gp", vim.cmd.GitPush)
         nmap("<leader>gP", vim.cmd.GitPullRebase)
         nmap("<leader>gt", vim.cmd.GitPushOrigin)
     end,
-    ["harpoon"] = function()
+
+    register_harpoon_keymaps = function()
         local mark = require("harpoon.mark")
         local ui = require("harpoon.ui")
 
@@ -110,11 +124,8 @@ local plugin_remaps = {
         nmap("<leader>hp", ui.nav_prev)
         nmap("<leader>hm", ui.toggle_quick_menu)
     end,
-    ["lsp-zero.nvim"] = function()
-        if vim.env.NVIM_THIN == "1" then
-            return
-        end
 
+    register_lsp_keymaps = function()
         nmap("gD", vim.lsp.buf.declaration)
         nmap("gd", require("luiz.lsp").go_to_definition)
         nmap("K", vim.lsp.buf.hover)
@@ -134,10 +145,12 @@ local plugin_remaps = {
             vim.lsp.buf.format { async = true }
         end)
     end,
-    ["undotree"] = function()
+
+    register_undotree_keymaps = function()
         nmap("<leader>u", vim.cmd.UndotreeToggle)
     end,
-    ["neogen"] = function()
+
+    register_neogen_keymaps = function()
         local neogen = require("neogen")
         nmap("<leader>nf", function()
             neogen.generate({ type = "func" })
@@ -147,7 +160,8 @@ local plugin_remaps = {
             neogen.generate({ type = "type" })
         end)
     end,
-    ["unified.nvim"] = function()
+
+    register_unified_keymaps = function()
         local navigation = require("unified.navigation")
 
         nmap("]h", navigation.next_hunk)
@@ -167,7 +181,8 @@ local plugin_remaps = {
             vim.cmd("Unified reset")
         end)
     end,
-    ["trouble.nvim"] = function()
+
+    register_trouble_keymaps = function()
         nmap("<leader>tt", function()
             vim.cmd("Trouble diagnostics toggle")
         end)
@@ -176,7 +191,8 @@ local plugin_remaps = {
 
         nmap("[t", "<cmd>Trouble prev jump=true<CR>", { desc = "Previous Trouble item" })
     end,
-    ["nvim-tree.lua"] = function()
+
+    register_nvim_tree_keymaps = function()
         nmap("<C-n>", function()
             local api = require("nvim-tree.api")
             local tree_win = api.tree.winid()
@@ -188,11 +204,13 @@ local plugin_remaps = {
             end
         end, { desc = "Focus or close file tree" })
     end,
-    ["nvim-dap"] = function()
+
+    register_dap_keymaps = function()
         nmap("<leader>db", "<cmd> DapToggleBreakpoint <CR>")
         nmap("<leader>dr", "<cmd> DapContinue <CR>")
     end,
-    ["cmake-tools.nvim"] = function()
+
+    register_cmake_tools_keymaps = function()
         nmap("<leader>mg", "<cmd>CMakeGenerate<CR>", { desc = "Configure CMake" })
         nmap("<leader>mB", "<cmd>CMakeSelectBuildTarget<CR>", { desc = "Select CMake build target" })
         nmap("<leader>mR", "<cmd>CMakeSelectLaunchTarget<CR>", { desc = "Select CMake run/debug target" })
@@ -211,39 +229,9 @@ local plugin_remaps = {
                 args = vim.fn.expand("%:p:h") .. "/out/${variant:buildType}"
             })
         end, { desc = "Update CMake build directory to current buffer directory" })
-    end
-}
-
-execute_all_remaps(plugin_remaps)
-
-vim.api.nvim_create_autocmd("FileType", {
-    pattern = "qf",
-    callback = function(event)
-        vim.keymap.set("n", "<CR>", function()
-            local list_window = vim.api.nvim_get_current_win()
-            local list_info = vim.fn.getwininfo(list_window)[1]
-            local jump_command = list_info.loclist == 1 and ":.ll" or ":.cc"
-
-            vim.cmd(jump_command)
-            vim.api.nvim_win_close(list_window, true)
-        end, { buffer = event.buf, desc = "Open selected list entry and close list" })
-
-        vim.keymap.set("n", "o", function()
-            local current_window = vim.api.nvim_get_current_win()
-            local list_info = vim.fn.getwininfo(current_window)[1]
-            local jump_command = list_info.loclist == 1 and ":.ll" or ":.cc"
-
-            vim.cmd(jump_command)
-        end, { buffer = event.buf, desc = "Open selected list entry and keep list" })
-
-        vim.keymap.set("n", "q", function()
-            vim.api.nvim_win_close(0, true)
-        end, { buffer = event.buf, desc = "Close list without navigating" })
     end,
-})
 
-return {
-    cmp_remaps = function()
+    create_cmp_mappings = function()
         local cmp = require("cmp")
         local cmp_select = { behavior = cmp.SelectBehavior.Select }
         return {

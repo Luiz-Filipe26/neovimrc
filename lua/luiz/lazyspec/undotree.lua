@@ -9,5 +9,6 @@ return {
         then
             vim.env.PATH = vim.env.PATH .. ";" .. git_diff_path
         end
+        require("luiz.remap").register_undotree_keymaps()
     end
 }

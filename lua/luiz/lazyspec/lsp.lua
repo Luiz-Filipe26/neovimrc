@@ -13,6 +13,7 @@ return {
 
     config = function()
         local thin = vim.env.NVIM_THIN == "1"
+        local remap = require("luiz.remap")
         local lsp_zero = require('lsp-zero')
         if not thin then
             require('mason-lspconfig').setup({
@@ -88,11 +89,15 @@ return {
                 return previous_cmp_enabled == true
             end,
             snippet = { expand = function(args) require('luasnip').lsp_expand(args.body) end },
-            mapping = cmp.mapping.preset.insert(require('luiz.remap').cmp_remaps()),
+            mapping = cmp.mapping.preset.insert(remap.create_cmp_mappings()),
             sources = cmp.config.sources(
                 { { name = 'nvim_lsp' }, { name = 'luasnip' }, { name = 'nvim_lsp_signature_help' } },
                 { { name = 'buffer' } }),
         })
+
+        if not thin then
+            remap.register_lsp_keymaps()
+        end
 
         local orig_handler = vim.lsp.handlers["textDocument/publishDiagnostics"]
         vim.lsp.handlers["textDocument/publishDiagnostics"] = function(err, result, ctx, config)

@@ -1,5 +1,10 @@
 return {
-    { "theprimeagen/harpoon" },
+    {
+        "theprimeagen/harpoon",
+        config = function()
+            require("luiz.remap").register_harpoon_keymaps()
+        end,
+    },
     {
         "j-hui/fidget.nvim",
         config = true
@@ -13,6 +18,10 @@ return {
                 enabled = false,
             },
         },
+        config = function(_, opts)
+            require("unified").setup(opts)
+            require("luiz.remap").register_unified_keymaps()
+        end,
     },
     { "neovim/nvim-lspconfig" },
     { "folke/tokyonight.nvim" },
