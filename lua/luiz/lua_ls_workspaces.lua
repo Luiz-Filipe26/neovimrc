@@ -2,6 +2,7 @@ local filesystem = require("basis.filesystem")
 
 local PROJECTS_FILE = vim.fn.stdpath("data") .. "/lua_projects.json"
 local CONFIG_LIBRARY_EXCLUSIONS = {
+    ["conform.nvim"] = true,
     ["nvim-lspconfig"] = true,
     ["mason.nvim"] = true,
 }
