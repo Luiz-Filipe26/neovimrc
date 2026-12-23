@@ -1,3 +1,4 @@
+local property_composer = require("property_composer")
 local project_property_catalog = require("luiz.cmake_bootstrap.project_property_catalog")
 local project_materializer = require("luiz.cmake_bootstrap.project_materializer")
 
@@ -17,7 +18,7 @@ M = {
 P = {
     open_project_composition = function()
         local cwd = vim.fn.getcwd()
-        require("property_composer").open_property_composer({
+        property_composer.open_property_composer({
             definition = project_property_catalog.create_definition(),
             environment = { cwd = cwd },
             on_confirm = function(values)
