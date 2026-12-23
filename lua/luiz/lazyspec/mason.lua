@@ -15,6 +15,8 @@ return {
                 "jsonls",
                 "rust_analyzer",
                 "vtsls",
+                "html-lsp",
+                "emmet-language-server",
                 "jdtls",
                 "clangd",
                 "codelldb",

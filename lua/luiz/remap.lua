@@ -226,14 +226,15 @@ return {
         end, { desc = "Update CMake build directory to current buffer directory" })
     end,
 
-    create_cmp_mappings = function()
+    create_cmp_mappings = function(request_completion)
         local cmp = require("cmp")
         local cmp_select = { behavior = cmp.SelectBehavior.Select }
         return {
             ["<C-p>"] = cmp.mapping.select_prev_item(cmp_select),
             ["<C-n>"] = cmp.mapping.select_next_item(cmp_select),
             ["<C-y>"] = cmp.mapping.confirm({ select = true }),
-            ["<C-Space>"] = cmp.mapping.complete(),
+            ["<C-Space>"] = request_completion and cmp.mapping(request_completion, { "i" })
+                or cmp.mapping.complete(),
         }
     end,
 }

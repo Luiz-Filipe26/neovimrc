@@ -6,7 +6,6 @@ return {
         { 'hrsh7th/nvim-cmp' },
         { 'hrsh7th/cmp-nvim-lsp' },
         { 'L3MON4D3/LuaSnip' },
-        { 'saadparwaiz1/cmp_luasnip' },
         { 'hrsh7th/cmp-nvim-lsp-signature-help' },
         { 'yioneko/nvim-vtsls' },
     },
@@ -74,6 +73,18 @@ return {
             }
         })
         local cmp = require('cmp')
+        local request_completion
+        if not thin then
+            request_completion = require("luiz.emmet_completion").setup()
+        end
+
+        enable("html", {
+            init_options = { provideFormatter = false },
+            settings = { html = { autoClosingTags = false } },
+        })
+        enable("emmet_language_server", {
+            filetypes = { "html", "javascriptreact", "typescriptreact" },
+        })
         local previous_cmp_enabled = cmp.get_config().enabled
         cmp.setup({
             enabled = function()
@@ -89,9 +100,9 @@ return {
                 return previous_cmp_enabled == true
             end,
             snippet = { expand = function(args) require('luasnip').lsp_expand(args.body) end },
-            mapping = cmp.mapping.preset.insert(remap.create_cmp_mappings()),
+            mapping = cmp.mapping.preset.insert(remap.create_cmp_mappings(request_completion)),
             sources = cmp.config.sources(
-                { { name = 'nvim_lsp' }, { name = 'luasnip' }, { name = 'nvim_lsp_signature_help' } },
+                { { name = 'nvim_lsp' }, { name = 'nvim_lsp_signature_help' } },
                 { { name = 'buffer' } }),
         })
 
