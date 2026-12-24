@@ -12,6 +12,7 @@ return {
             local tools = {
                 "lua_ls",
                 "cssls",
+                "tailwindcss-language-server",
                 "jsonls",
                 "rust_analyzer",
                 "vtsls",

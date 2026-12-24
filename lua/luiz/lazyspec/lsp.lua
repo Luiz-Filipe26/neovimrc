@@ -64,13 +64,38 @@ return {
             },
         })
         enable("cssls", {
+            filetypes = { "scss", "less" },
             settings = {
-                css = {
+                scss = {
                     lint = {
-                        unknownAtRules = "ignore"
+                        unknownAtRules = "warning"
+                    }
+                },
+                less = {
+                    lint = {
+                        unknownAtRules = "warning"
                     }
                 }
             }
+        })
+        -- Mason does not expose this auxiliary executable in its package manifest.
+        local tailwind_css_language_server = vim.fn.stdpath("data")
+            .. "/mason/packages/tailwindcss-language-server/node_modules/.bin/css-language-server"
+        enable("tailwind_css_language_mode", {
+            cmd = { tailwind_css_language_server, "--stdio" },
+            filetypes = { "css" },
+            get_language_id = function(_, filetype)
+                if filetype == "css" then
+                    return "tailwindcss"
+                end
+                return filetype
+            end,
+            init_options = { provideFormatter = false },
+            settings = { css = { validate = true } },
+        })
+        enable("tailwindcss", {
+            filetypes = { "css", "html", "javascriptreact", "typescriptreact" },
+            settings = { tailwindCSS = { validate = true } },
         })
         local cmp = require('cmp')
         local request_completion
