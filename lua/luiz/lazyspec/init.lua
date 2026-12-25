@@ -36,7 +36,9 @@ return {
     {
         "NvChad/nvim-colorizer.lua",
         config = function()
-            require("colorizer").setup()
+            require("colorizer").setup({
+                display = { disable_document_color = false },
+            })
         end
     },
     {
