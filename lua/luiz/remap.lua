@@ -100,6 +100,7 @@ return {
         nmap("<leader>ps", function()
             builtin.grep_string({ search = vim.fn.input("Grep > ") })
         end)
+        nmap("<leader>pd", [[:cd <C-r>=fnameescape(expand("%:p:h"))<CR>]], { desc = "Edit cwd from current file directory" })
     end,
 
     register_fugitive_keymaps = function()
