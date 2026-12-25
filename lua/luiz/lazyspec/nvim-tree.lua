@@ -9,6 +9,8 @@ return {
         hijack_cursor = true,
         sync_root_with_cwd = true,
         update_focused_file = { enable = true, update_root = true },
+        -- The tree follows the focused file without changing the cwd that searches use.
+        actions = { change_dir = { enable = false } },
 
         view = {
             width = 30,
