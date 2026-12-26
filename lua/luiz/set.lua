@@ -57,3 +57,12 @@ local python_host = vim.fn.expand("~/.local/bin/pynvim-python")
 if vim.fn.executable(python_host) == 1 then
     vim.g.python3_host_prog = python_host
 end
+
+if vim.env.TERMUX_VERSION then
+    vim.g.clipboard = {
+        name = "termux",
+        copy = { ["+"] = "termux-clipboard-set", ["*"] = "termux-clipboard-set" },
+        paste = { ["+"] = "termux-clipboard-get", ["*"] = "termux-clipboard-get" },
+        cache_enabled = 0,
+    }
+end

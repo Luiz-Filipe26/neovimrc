@@ -10,20 +10,17 @@ return {
         dependencies = { 'williamboman/mason.nvim', 'williamboman/mason-lspconfig.nvim' },
         config = function()
             local tools = {
-                "lua_ls",
                 "cssls",
                 "tailwindcss-language-server",
                 "jsonls",
-                "rust_analyzer",
                 "vtsls",
                 "html-lsp",
                 "emmet-language-server",
                 "jdtls",
-                "clangd",
-                "codelldb",
                 "java-debug-adapter",
                 "java-test",
             }
+            if not vim.env.TERMUX_VERSION then vim.list_extend(tools, { "lua_ls", "rust_analyzer", "clangd", "codelldb" }) end
 
             if vim.fn.executable("clang-format") == 0 then
                 if vim.fn.executable("python") == 1 or vim.fn.executable("python3") == 1 then
