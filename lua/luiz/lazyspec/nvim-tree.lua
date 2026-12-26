@@ -1,3 +1,13 @@
+-- Each line fits the 30 columns of the tree window.
+local WINBAR = "- up  + enter  s open  g? help"
+local STATUSLINE = "a new  r rename  d trash"
+
+local function show_key_hints()
+    local win = require("nvim-tree.api").tree.winid()
+    vim.api.nvim_set_option_value("winbar", WINBAR, { win = win, scope = "local" })
+    vim.api.nvim_set_option_value("statusline", STATUSLINE, { win = win, scope = "local" })
+end
+
 return {
     "nvim-tree/nvim-tree.lua",
     lazy = false,
@@ -62,7 +72,12 @@ return {
         },
     },
     config = function(_, opts)
+        local remap = require("luiz.remap")
+        opts.on_attach = remap.register_nvim_tree_buffer_keymaps
         require("nvim-tree").setup(opts)
-        require("luiz.remap").register_nvim_tree_keymaps()
+        remap.register_nvim_tree_keymaps()
+
+        local events = require("nvim-tree.api").events
+        events.subscribe(events.Event.TreeOpen, show_key_hints)
     end,
 }

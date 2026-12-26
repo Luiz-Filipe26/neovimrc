@@ -189,16 +189,20 @@ return {
     end,
 
     register_nvim_tree_keymaps = function()
-        nmap("<C-n>", function()
-            local api = require("nvim-tree.api")
-            local tree_win = api.tree.winid()
+        nmap("<C-n>", function() require("nvim-tree.api").tree.toggle() end, { desc = "Toggle file tree" })
+    end,
 
-            if api.tree.is_visible() and tree_win == vim.api.nvim_get_current_win() then
-                api.tree.close()
-            else
-                api.tree.focus()
-            end
-        end, { desc = "Focus or close file tree" })
+    register_nvim_tree_buffer_keymaps = function(bufnr)
+        local api = require("nvim-tree.api")
+        api.map.on_attach.default(bufnr)
+
+        local function opts(desc)
+            return { buffer = bufnr, nowait = true, silent = true, desc = "nvim-tree: " .. desc }
+        end
+
+        nmap("+", api.tree.change_root_to_node, opts("Enter Directory"))
+        map({ "n", "x" }, "d", api.fs.trash, opts("Trash"))
+        map({ "n", "x" }, "D", api.fs.remove, opts("Delete Permanently"))
     end,
 
     register_dap_keymaps = function()
