@@ -16,7 +16,6 @@ vim.opt.rtp:prepend(lazypath)
 
 require("lazy").setup({
     spec = "luiz.lazyspec",
-    dev = { path = "~/Documentos/neovim_plugins" },
     concurrency = vim.env.NVIM_THIN == "1" and 1 or nil,
     change_detection = { notify = false },
 
