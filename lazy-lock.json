@@ -32,6 +32,7 @@
   "nvim-ts-autotag": { "branch": "main", "commit": "dbecc3dacf47cfb6a68c444fc2243034986a61ee" },
   "nvim-vtsls": { "branch": "main", "commit": "0b5f73c9e50ce95842ea07bb3f05c7d66d87d14a" },
   "plenary.nvim": { "branch": "master", "commit": "74b06c6c75e4eeb3108ec01852001636d85a932b" },
+  "property-composer.nvim": { "branch": "main", "commit": "230ab8a842d7d2993dd5f4feabe4b5eb4f6cb1f3" },
   "refactoring.nvim": { "branch": "master", "commit": "6eb1eaf0401a3c51a906a78f546aac4a41378b4c" },
   "rose-pine": { "branch": "main", "commit": "ff483051a47e27d84bdef47703538df1ed9f4a47" },
   "telescope.nvim": { "branch": "master", "commit": "84b9ba066d1860f7a586ce9cd732fd6c4f77d1d9" },
